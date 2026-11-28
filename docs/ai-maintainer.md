@@ -38,7 +38,7 @@ issue 打上 ai-fix
 - 维护者给 issue 打 `ai-fix`。Claude 会自动开工，开出 Draft PR。
 - 人审：diff 是否只动 issue 范围、CI 是否全绿、PR 里有没有写清 "not run"。
 - 在 PR 评论里 `@claude ...` 可以继续让它改；它会推到同一个 PR 分支。
-- 每晚 23:30 的夜审任务把当天的返工/薄验证写进 `LESSONS.md`；同一教训出现 3 次才升级进 `docs/code-standards.md`。
+- 建议每晚 23:30 跑一次夜审（可用 Claude Code 的定时任务）：把当天的返工/薄验证写进 `LESSONS.md`；同一教训出现 3 次才升级进 `docs/code-standards.md`。
 
 ## 边界
 

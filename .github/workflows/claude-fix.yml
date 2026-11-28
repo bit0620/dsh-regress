@@ -26,10 +26,9 @@ jobs:
       - name: Check auth secret
         env:
           CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          if [ -z "${CLAUDE_TOKEN:-}" ] && [ -z "${ANTHROPIC_KEY:-}" ]; then
-            echo "::error::缺少认证 secret：请按 docs/ai-maintainer.md 配置 CLAUDE_CODE_OAUTH_TOKEN 或 ANTHROPIC_API_KEY。"
+          if [ -z "${CLAUDE_TOKEN:-}" ]; then
+            echo "::error::缺少 CLAUDE_CODE_OAUTH_TOKEN：请按 docs/ai-maintainer.md 运行 /install-github-app，或设置该 secret。若使用 ANTHROPIC_API_KEY，请把本 workflow 的 claude_code_oauth_token 改成 anthropic_api_key。"
             exit 1
           fi
 
