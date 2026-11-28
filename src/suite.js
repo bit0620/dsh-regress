@@ -46,6 +46,7 @@ export function loadSuite(filePath) {
     pricing: normalizePricing(document.pricing),
     repeat: positiveInteger(document.repeat, 1, 'suite.repeat'),
     concurrency: positiveInteger(document.concurrency, 1, 'suite.concurrency'),
+    requireExitZero: document.requireExitZero !== false,
     failOnRegression: document.failOnRegression !== false,
     cases: [],
   }

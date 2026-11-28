@@ -123,6 +123,8 @@ Run it:
 dsh-regress run eval.yml
 ```
 
+By default a case also requires the headless process to exit 0. Set `requireExitZero: false` to make the deterministic checks the sole gate and keep a non-zero exit as reported metadata (useful when a sandbox or tool error ends the process after the task itself is complete).
+
 Use `--baseline` to gate against yesterday:
 
 ```sh

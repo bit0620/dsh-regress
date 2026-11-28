@@ -306,7 +306,7 @@ async function runAttempt({ suite, caseDef, attemptNumber, caseDir, judgeEnabled
   attempt.ok =
     !attempt.timedOut &&
     !attempt.aborted &&
-    processResult.exitCode === 0 &&
+    (!suite.requireExitZero || processResult.exitCode === 0) &&
     attempt.checks.every(check => check.ok || check.skipped)
 
   await persistAttempt(attemptDir, attempt, processResult.stdout, processResult.stderr)

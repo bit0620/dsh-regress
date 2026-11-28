@@ -8,7 +8,11 @@ import { makeTempDir, writeFixture, writeSuite } from './helpers.js'
 test('runs a passing suite and writes reports', async () => {
   const root = await makeTempDir()
   await writeFixture(root)
-  const suite = await writeSuite(root)
+  const suite = await writeSuite(root, {
+    extraChecks: [
+      { type: 'command', run: 'node -e "console.log(1)"', expectExit: 0 },
+    ],
+  })
   const outDir = path.join(root, 'out')
 
   const results = await runSuite(suite, { cwd: root, outDir })
@@ -73,6 +77,21 @@ test('detects a regression against a baseline', async () => {
   assert.deepEqual(second.comparison.regressions, ['fix'])
   assert.equal(second.gate.ok, false)
   assert.match(second.gate.reasons.join(' '), /regression/)
+})
+
+test('can score checks without gating on process exit', async () => {
+  const root = await makeTempDir()
+  await writeFixture(root)
+  const suite = await writeSuite(root, {
+    name: 'exit-optional',
+    task: 'FIX_MATH FAIL_EXIT',
+    requireExitZero: false,
+  })
+  const results = await runSuite(suite, { cwd: root, outDir: path.join(root, 'out') })
+
+  assert.equal(results.cases[0].attempts[0].exitCode, 7)
+  assert.equal(results.cases[0].ok, true)
+  assert.equal(results.gate.ok, true)
 })
 
 test('repeat detects flaky cases', async () => {

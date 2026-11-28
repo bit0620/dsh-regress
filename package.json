@@ -1,6 +1,6 @@
 {
   "name": "dsh-regress",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Regression testing for DeepSeek Harness agents: YAML eval suites, headless runs, deterministic checks, judge scoring and CI gates.",
   "type": "module",
   "bin": {

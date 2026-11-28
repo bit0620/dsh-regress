@@ -1,5 +1,7 @@
+import { randomBytes } from 'node:crypto'
 import spawn from 'cross-spawn'
 import fs from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 
 /** Normalize a command declared as a string or an argv array. */
@@ -123,15 +125,29 @@ export function runProcess({
   })
 }
 
-/** Run a shell command in `cwd` using the platform shell. */
-export function runShell(command, options = {}) {
+/**
+ * Run a shell command in `cwd` using the platform shell.
+ *
+ * On Windows, a command passed as one `/c` argument loses nested quote
+ * boundaries ("Unterminated string constant" for `node -e "..."`). Writing the
+ * command to a temporary .cmd file keeps the original quoting intact.
+ */
+export async function runShell(command, options = {}) {
   if (process.platform === 'win32') {
-    const comspec = process.env.ComSpec || 'cmd.exe'
-    return runProcess({
-      ...options,
-      command: comspec,
-      args: ['/d', '/s', '/c', command],
-    })
+    const file = path.join(
+      os.tmpdir(),
+      `dsh-regress-${randomBytes(8).toString('hex')}.cmd`,
+    )
+    await fs.writeFile(file, `@echo off\r\n${command}\r\n`, 'utf8')
+    try {
+      return await runProcess({
+        ...options,
+        command: process.env.ComSpec || 'cmd.exe',
+        args: ['/d', '/s', '/c', file],
+      })
+    } finally {
+      await fs.rm(file, { force: true })
+    }
   }
   return runProcess({
     ...options,

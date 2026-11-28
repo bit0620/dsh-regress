@@ -117,6 +117,8 @@ cases:
 dsh-regress run eval.yml
 ```
 
+默认情况下，case 还要求 headless 进程退出码为 0。设置 `requireExitZero: false` 后，确定性检查成为唯一门禁，非零退出码只作为元数据记录（适用于任务已完成、但沙箱或工具错误导致进程异常退出的情况）。
+
 和昨天对比：
 
 ```sh

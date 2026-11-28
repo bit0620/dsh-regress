@@ -38,7 +38,13 @@ export async function writeFixture(root) {
   )
 }
 
-export async function writeSuite(root, { name = 'test-suite', id = 'fix', task = 'FIX_MATH', extraChecks = [] } = {}) {
+export async function writeSuite(root, {
+  name = 'test-suite',
+  id = 'fix',
+  task = 'FIX_MATH',
+  extraChecks = [],
+  requireExitZero,
+} = {}) {
   const checks = [
     {
       type: 'command',
@@ -67,6 +73,7 @@ dsh:
   permissionMode: workspace-write
   approvalPolicy: never
   timeoutMs: 30000
+${requireExitZero === false ? 'requireExitZero: false' : ''}
 cases:
   - id: ${id}
     fixture: fixtures/hello
