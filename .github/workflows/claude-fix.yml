@@ -12,6 +12,8 @@ permissions:
   contents: write
   issues: write
   pull-requests: write
+  id-token: write # Claude GitHub App 认证需要
+  actions: read # 允许 agent 读取 CI 结果
 
 concurrency:
   group: claude-issue-${{ github.event.issue.number }}
@@ -26,10 +28,9 @@ jobs:
       - name: Check auth secret
         env:
           CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
-          if [ -z "${CLAUDE_TOKEN:-}" ] && [ -z "${ANTHROPIC_KEY:-}" ]; then
-            echo "::error::缺少认证 secret：请按 docs/ai-maintainer.md 配置 CLAUDE_CODE_OAUTH_TOKEN 或 ANTHROPIC_API_KEY。"
+          if [ -z "${CLAUDE_TOKEN:-}" ]; then
+            echo "::error::缺少 CLAUDE_CODE_OAUTH_TOKEN：请按 docs/ai-maintainer.md 运行 /install-github-app，或设置该 secret。若使用 ANTHROPIC_API_KEY，请把本 workflow 的 claude_code_oauth_token 改成 anthropic_api_key。"
             exit 1
           fi
 
@@ -40,18 +41,23 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          label_trigger: "ai-fix"
+          # 注意：带 prompt 的 agent 模式下 label_trigger 不参与过滤；
+          # 真正的门禁是上面的 job if: github.event.label.name == 'ai-fix'。
+          additional_permissions: |
+            actions: read
           prompt: |
             Fix issue #${{ github.event.issue.number }} in ${{ github.repository }}.
             Read AGENTS.md, LESSONS.md and docs/code-standards.md first.
             Reproduce the bug, make the smallest fix, and run `npm test`.
+            Windows-specific behavior is checked by the CI matrix; if you could
+            not run it locally, say so instead of claiming it passed.
             Do not edit .github/, release scripts, package.json dependencies or
             bin/ without human approval.
             In the commit message and PR body, list exactly what you ran and
             what you did not run. Write "not run" for anything you did not run.
           claude_args: |
             --max-turns 30
-            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npm test:*),Bash(npm run:*),Bash(node --test:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*)"
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npm test:*),Bash(npm run:*),Bash(node --test:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(gh issue view:*),Bash(gh pr view:*),Bash(gh pr checks:*)"
 
       - name: Open draft PR
         if: steps.claude.outputs.branch_name != ''
