@@ -1,0 +1,79 @@
+name: Claude Fix Issue
+
+# 给 issue 打上 ai-fix 标签：Claude 复现、修改、跑测试，然后开一个 Draft PR。
+# 人工审 diff / CI / "not run" 列表后再合并。
+# 一次性配置见 docs/ai-maintainer.md。
+
+on:
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: claude-issue-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    if: github.event.label.name == 'ai-fix'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check auth secret
+        env:
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "${CLAUDE_TOKEN:-}" ] && [ -z "${ANTHROPIC_KEY:-}" ]; then
+            echo "::error::缺少认证 secret：请按 docs/ai-maintainer.md 配置 CLAUDE_CODE_OAUTH_TOKEN 或 ANTHROPIC_API_KEY。"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Fix with Claude
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          label_trigger: "ai-fix"
+          prompt: |
+            Fix issue #${{ github.event.issue.number }} in ${{ github.repository }}.
+            Read AGENTS.md, LESSONS.md and docs/code-standards.md first.
+            Reproduce the bug, make the smallest fix, and run `npm test`.
+            Do not edit .github/, release scripts, package.json dependencies or
+            bin/ without human approval.
+            In the commit message and PR body, list exactly what you ran and
+            what you did not run. Write "not run" for anything you did not run.
+          claude_args: |
+            --max-turns 30
+            --allowedTools "Read,Edit,Write,Glob,Grep,Bash(npm test:*),Bash(npm run:*),Bash(node --test:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*)"
+
+      - name: Open draft PR
+        if: steps.claude.outputs.branch_name != ''
+        env:
+          GH_TOKEN: ${{ steps.claude.outputs.github_token || secrets.GITHUB_TOKEN }}
+          BRANCH: ${{ steps.claude.outputs.branch_name }}
+          ISSUE: ${{ github.event.issue.number }}
+          BASE: ${{ github.event.repository.default_branch }}
+        run: |
+          existing="$(gh pr list --head "$BRANCH" --json number --jq '.[0].number')"
+          if [ -n "$existing" ]; then
+            echo "PR #$existing already exists for $BRANCH"
+            exit 0
+          fi
+          gh pr create --draft \
+            --base "$BASE" \
+            --head "$BRANCH" \
+            --title "fix: #$ISSUE" \
+            --body "Closes #$ISSUE
+
+          Automated fix by Claude. Before merging, check:
+          - the diff and whether it stays inside the issue's scope
+          - the test output (CI must be green)
+          - the list of what was run and what was not run
+          - changes under .github/, dependencies or release scripts (human approval required)"
