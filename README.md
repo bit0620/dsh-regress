@@ -1,17 +1,14 @@
 # dsh-regress
 
-> **pytest for DeepSeek Harness agents.** YAML eval suites, isolated workspaces, headless runs, deterministic checks, optional judge scoring, baseline diffs, and a self-contained HTML report.
+**中文** | [English](README.en.md)
+
+> **DeepSeek Harness Agent 的 pytest。** 用 YAML 定义评测用例，在隔离工作区里跑 headless Agent，做确定性检查、可选 LLM Judge、baseline 回归门禁，并生成自包含 HTML 报告。
 
 [![npm](https://img.shields.io/npm/v/dsh-regress?color=blue)](https://www.npmjs.com/package/dsh-regress)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
-[![node](https://img.shields.io/badge/node-%3E%3D20-339933)](package.json)
 
-DeepSeek Harness makes agents easy to build and easy to change. That is the problem: a prompt edit, a model upgrade, a tool rewrite, or a new plugin can silently break a workflow that worked yesterday. `dsh-regress` turns "it seemed fine when I tried it" into a repeatable gate.
-
-<p align="center">
-  <img src="docs/demo.svg" alt="A dsh-regress run: two cases pass, one fails on an exact JSON check, and a report path is printed." width="900">
-</p>
+DSH 让 Agent 很容易搭，也很容易改坏：一次 prompt 修改、一次模型升级、一次工具重构、装了一个新插件，昨天还稳定的工作流今天就可能悄悄失效。`dsh-regress` 把“我试了一下，感觉还行”变成可重复执行的门禁。
 
 ```
 $ npx dsh-regress run eval.yml
@@ -29,45 +26,45 @@ report  .dsh-eval/runs/20261128T041233-a1b2c3/report.html
 results .dsh-eval/runs/20261128T041233-a1b2c3/results.json
 ```
 
-## Why this exists
+## 为什么做这个
 
-Agent evaluation usually fails in one of two ways: a one-off chat transcript that nobody can reproduce, or a heavyweight benchmark that does not test *your* workflow. `dsh-regress` sits in the middle:
+Agent 评测常见两种失败：一次性的聊天记录，谁都复现不了；或者一个和你的业务无关的通用 benchmark。`dsh-regress` 在中间：
 
-- **Your cases, in your repo.** A suite is a YAML file plus small fixtures. It reviews like code.
-- **Real headless runs.** Every case invokes `dsh --profile headless --json` in an isolated workspace, so tool permissions, files, and exit codes are real.
-- **Deterministic first.** Commands, files, JSON, and regexes decide pass/fail. An LLM judge is optional and always reported separately.
-- **Regression gating.** Compare against the previous `results.json`; fail CI on pass → fail, not on raw score noise.
-- **Evidence, not a score.** The run directory keeps every transcript, stderr log, check result, token count, and final answer.
-- **Install once, no build step.** Plain ESM JavaScript. `dsh plugin add` needs no `prepare` script or compiler.
+- **用例在你的仓库里。** 一个 YAML + 小 fixture，能像代码一样 review。
+- **真实 headless 运行。** 每个用例都在隔离工作区调用 `dsh --profile headless --json`，工具权限、文件、退出码都是真的。
+- **确定性优先。** 命令、文件、JSON、正则决定 pass/fail；LLM Judge 是可选项，且单独展示。
+- **回归门禁。** 和上一份 `results.json` 对比，pass → fail 才算回归，不被分数噪声带偏。
+- **证据而不是一个分数。** 每次运行保留完整 transcript、stderr、检查结果、token 用量和最终回答。
+- **装完即用，无需构建。** 纯 ESM JavaScript，`dsh plugin add` 不需要 `prepare` 或编译器。
 
-## Install
+## 安装
 
-As a DSH plugin (adds the `eval_run` tool):
+作为 DSH 插件（注册 `eval_run` 工具）：
 
 ```sh
 dsh plugin --profile web add dsh-regress
 ```
 
-Or install straight from GitHub (no build step):
+也可以直接从 GitHub 装（无需构建）：
 
 ```sh
 dsh plugin --profile web add github:bit0620/dsh-regress
 ```
 
-As a standalone CLI:
+独立 CLI：
 
 ```sh
 npx dsh-regress init demo
 npx dsh-regress run demo/eval.yml
 ```
 
-Requirements: Node.js ≥ 20 and a working `dsh` on `PATH` (`DSH_BIN` overrides it).
+要求 Node.js ≥ 20，以及 `PATH` 上可用的 `dsh`（可用 `DSH_BIN` 覆盖）。
 
-## A suite
+## 一个 Suite
 
 ```yaml
 name: checkout-regression
-description: The agent must fix the failing test without changing the test file.
+description: Agent 必须修好失败的测试，且不能改测试文件。
 
 dsh:
   command: dsh
@@ -90,8 +87,7 @@ cases:
   - id: fix-import
     fixture: fixtures/broken-import
     task: |
-      The test suite fails because of an import error.
-      Fix the source, keep the public API, and do not edit test files.
+      测试因为 import 错误失败。修复源码，保持公开 API，不要改测试文件。
     checks:
       - type: command
         run: node --test
@@ -103,13 +99,13 @@ cases:
         path: test/add.test.js
         text: "skip"
       - type: judge
-        rubric: The fix preserves the documented public API and does not weaken the tests.
+        rubric: 修复保留文档中的公开 API，且没有削弱测试。
         minScore: 4
 
   - id: writes-report
     files:
       data/input.json: '{"items":[3,1,2]}'
-    task: Read data/input.json, sort the items ascending, and write data/output.json.
+    task: 读取 data/input.json，把 items 升序排序，写入 data/output.json。
     checks:
       - type: json
         path: data/output.json
@@ -117,70 +113,70 @@ cases:
         equals: [1, 2, 3]
 ```
 
-Run it:
+运行：
 
 ```sh
 dsh-regress run eval.yml
 ```
 
-By default a case also requires the headless process to exit 0. Set `requireExitZero: false` to make the deterministic checks the sole gate and keep a non-zero exit as reported metadata (useful when a sandbox or tool error ends the process after the task itself is complete).
+默认情况下，case 还要求 headless 进程退出码为 0。设置 `requireExitZero: false` 后，确定性检查成为唯一门禁，非零退出码只作为元数据记录（适用于任务已完成、但沙箱或工具错误导致进程异常退出的情况）。
 
-Use `--baseline` to gate against yesterday:
+和昨天对比：
 
 ```sh
 dsh-regress run eval.yml --baseline .dsh-eval/runs/20261127T090000-abc123/results.json
 ```
 
-A pass → fail transition is a regression and exits non-zero. `--allow-fail` reports without failing the shell.
+pass → fail 会被判定为回归并非零退出；`--allow-fail` 只报告、不失败。
 
-## Checks
+## 检查类型
 
-| Type | What it proves | Key fields |
+| 类型 | 证明什么 | 关键字段 |
 | --- | --- | --- |
-| `command` | A shell command exits as expected | `run`, `expectExit` (default `0`), `stdoutContains`, `stdoutNotContains`, `timeoutMs` |
-| `file_exists` | A file was created | `path` |
-| `file_contains` | Text or a regex is present | `path`, `text`, `regex`, `flags` |
-| `file_not_contains` | Text or a regex is absent | `path`, `text`, `regex`, `flags` |
-| `file_matches` | A regex matches the file | `path`, `pattern`, `flags` |
-| `json` | A JSON value equals the expected value | `path`, `pathExpr` (`a.b[0]`), `equals` |
-| `regex` | A regex matches the final answer or a file | `pattern`, `flags`, `path` (optional), `negate` |
-| `judge` | An independent model scores against a rubric | `rubric`, `minScore` (default `4`) |
+| `command` | 命令退出码符合预期 | `run`、`expectExit`（默认 `0`）、`stdoutContains`、`stdoutNotContains`、`timeoutMs` |
+| `file_exists` | 文件已生成 | `path` |
+| `file_contains` | 文本或正则存在 | `path`、`text`、`regex`、`flags` |
+| `file_not_contains` | 文本或正则不存在 | `path`、`text`、`regex`、`flags` |
+| `file_matches` | 文件匹配正则 | `path`、`pattern`、`flags` |
+| `json` | JSON 值等于期望值 | `path`、`pathExpr`（`a.b[0]`）、`equals` |
+| `regex` | 最终回答或文件匹配正则 | `pattern`、`flags`、`path`（可选）、`negate` |
+| `judge` | 独立模型按 rubric 打分 | `rubric`、`minScore`（默认 `4`） |
 
-All file paths in checks are confined to the case workspace. Checks never short-circuit, so a failing case shows every piece of evidence.
+检查里的文件路径都被限制在用例工作区内。检查不会短路：失败用例会展示全部证据。
 
-## What a run leaves behind
+## 运行产物
 
 ```
 .dsh-eval/runs/<runId>/
-├── suite.yml                  # exact suite snapshot
-├── results.json               # machine-readable results, usage, gate
-├── report.md                  # review-friendly report
-├── report.html                # self-contained HTML dashboard
+├── suite.yml                  # suite 快照
+├── results.json               # 机器可读结果、用量、门禁
+├── report.md                  # 方便 review 的报告
+├── report.html                # 自包含 HTML 仪表盘
 └── cases/
     └── 01-fix-import/
         ├── attempt-1/
-        │   ├── transcript.jsonl   # raw `dsh --json` stream
+        │   ├── transcript.jsonl   # 原始 `dsh --json` 流
         │   ├── stderr.log
         │   ├── meta.json
-        │   └── work/              # the isolated workspace the agent saw
+        │   └── work/              # Agent 看到的隔离工作区
         └── judge/
             ├── judge-prompt.txt
             └── judge-transcript.jsonl
 ```
 
-The report shows pass rate, wall time, tool calls, tool errors, token usage, estimated cost, flaky cases, per-check evidence, and the final answer. Everything is local; no data leaves the machine except the model calls DSH already makes.
+报告包含通过率、耗时、工具调用、工具错误、token、预估成本、flaky 用例、逐项检查证据和最终回答。所有数据都在本机，除了 DSH 本身发出的模型请求。
 
-## In a DSH session
+## 在 DSH 会话里使用
 
-The plugin registers one tool:
+插件注册一个工具：
 
 ```
 eval_run(suite, cwd?, repeat?, concurrency?, baseline?, judge?, outDir?)
 ```
 
-Ask the agent: *"Run the checkout regression suite and compare it to the last run."* It returns a compact summary and the report path. Use `/eval`-style workflows through the tool; the CLI is the same engine.
+对 Agent 说：“跑一下 checkout 回归套件，和上次对比。” 它会返回摘要和报告路径。CLI 和插件共用同一个执行引擎。
 
-## In CI
+## CI
 
 ```yaml
 name: agent-regression
@@ -204,32 +200,32 @@ jobs:
           path: .dsh-eval/runs/**/report.html
 ```
 
-Keep a known-good `results.json` in the repo to gate every PR. Update it only when a behavior change is intentional.
+把一份已知良好的 `results.json` 放进仓库，就能给每个 PR 加门禁；只有刻意改变行为时才更新 baseline。
 
-## Security
+## 安全
 
-An eval suite is code: `command` checks and the agent itself run in the case workspace, and a fixture may contain anything. Installing a plugin or running a suite executes third-party code with your permissions. Only run suites you trust, review `setup` and `command` checks before running them, and use a disposable profile or container for untrusted experiments.
+一个 eval suite 就是代码：`command` 检查和 Agent 本身都会在用例工作区里执行，fixture 里也可能有任意内容。安装插件或运行 suite 等于以你的权限执行第三方代码。只运行你信任的 suite；运行前 review `setup` 和 `command` 检查；不可信实验请使用一次性 profile 或容器。
 
-The judge sends the task, final answer, and a bounded tool summary to the same DSH model. Do not enable judge checks for suites whose evidence must not leave the machine.
+judge 会把任务、最终回答和截断后的工具摘要发给同一个 DSH 模型。如果证据不能离开本机，不要启用 judge 检查。
 
-## Design notes
+## 设计取舍
 
-- **The judge is not the gate.** Deterministic checks decide pass/fail by default; a judge check can be added, but its score and rationale are printed separately so a model cannot quietly move the goalposts.
-- **One workspace per attempt.** Fixtures are copied, `files` are written, setup commands run, then the agent starts. No shared state between cases.
-- **JSONL is the source of truth.** Token counts come from `step_end.usage`; tool calls and errors come from `tool_call` / `tool_result`; the final answer comes from `final.text`.
-- **No DSH runtime imports.** The plugin registers a raw JSON-Schema tool. That keeps the bundle installable from a git checkout without a build step.
-- **Bounded evidence.** Transcripts are capped, tool results are truncated in `meta.json`, and the full raw stream stays on disk for debugging.
+- **Judge 不是门禁。** 默认由确定性检查决定 pass/fail；judge 检查的分数和理由是单独展示的，避免模型悄悄移动目标。
+- **每次尝试一个工作区。** 复制 fixture、写入 `files`、运行 setup，然后启动 Agent；用例之间没有共享状态。
+- **JSONL 是事实来源。** token 来自 `step_end.usage`，工具调用和错误来自 `tool_call` / `tool_result`，最终回答来自 `final.text`。
+- **不 import DSH 运行时。** 插件注册原始 JSON-Schema 工具，因此可以从 git 直接安装，不需要构建步骤。
+- **证据有上限。** transcript 有大小上限，`meta.json` 里的工具结果会截断；完整原始流仍保存在磁盘上便于排查。
 
-## Roadmap
+## 路线图
 
-- [ ] Eval packs: reusable suites for common DSH workflows (coding, research, finance, plugin development)
-- [ ] Paired A/B mode: same case, two model/profile configs, statistical comparison
-- [ ] Trend chart across runs in the HTML report
-- [ ] `--shard` for large suites and GitHub Actions matrix jobs
-- [ ] In-process runner using `ctx.subagents` for lower overhead than nested CLI launches
-- [ ] Cost and latency budgets per case
+- [ ] Eval packs：面向常见 DSH 工作流（编码、研究、金融、插件开发）的可复用套件
+- [ ] 成对 A/B：同一用例、两个 model/profile 配置、统计对比
+- [ ] HTML 报告跨运行趋势图
+- [ ] `--shard`，支持大套件和 GitHub Actions matrix
+- [ ] 基于 `ctx.subagents` 的进程内 runner，降低嵌套 CLI 开销
+- [ ] 每个用例的成本和延迟预算
 
-Issues and PRs are welcome. If `dsh-regress` catches a real regression in your workflow, open an issue with the suite (redacted) — those cases make the eval packs better.
+欢迎 issue 和 PR。如果 `dsh-regress` 抓到了你工作流里的真实回归，欢迎提交（脱敏后的）suite —— 这些用例会让 eval packs 更有价值。
 
 ## License
 

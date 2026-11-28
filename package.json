@@ -1,7 +1,7 @@
 {
   "name": "dsh-regress",
-  "version": "0.1.1",
-  "description": "Regression testing for DeepSeek Harness agents: YAML eval suites, headless runs, deterministic checks, judge scoring and CI gates.",
+  "version": "0.1.2",
+  "description": "DeepSeek Harness Agent 回归评测（中文优先）：YAML 用例、headless 运行、确定性检查、baseline 门禁、HTML 报告。",
   "type": "module",
   "bin": {
     "dsh-regress": "bin/dsh-regress.js"
@@ -18,7 +18,7 @@
     "docs",
     "cordis.patch.yml",
     "README.md",
-    "README.zh.md",
+    "README.en.md",
     "LICENSE"
   ],
   "dependencies": {
