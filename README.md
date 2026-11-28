@@ -45,13 +45,13 @@ Agent evaluation usually fails in one of two ways: a one-off chat transcript tha
 As a DSH plugin (adds the `eval_run` tool):
 
 ```sh
-dsh plugin --profile web add github:Bit0620/dsh-regress
+dsh plugin --profile web add dsh-regress
 ```
 
-Or from npm, once published:
+Or install straight from GitHub (no build step):
 
 ```sh
-dsh plugin --profile web add dsh-regress
+dsh plugin --profile web add github:bit0620/dsh-regress
 ```
 
 As a standalone CLI:

@@ -40,13 +40,13 @@ Agent 评测常见两种失败：一次性的聊天记录，谁都复现不了�
 作为 DSH 插件（注册 `eval_run` 工具）：
 
 ```sh
-dsh plugin --profile web add github:Bit0620/dsh-regress
+dsh plugin --profile web add dsh-regress
 ```
 
-npm 发布后：
+也可以直接从 GitHub 装（无需构建）：
 
 ```sh
-dsh plugin --profile web add dsh-regress
+dsh plugin --profile web add github:bit0620/dsh-regress
 ```
 
 独立 CLI：
