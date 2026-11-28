@@ -1,0 +1,229 @@
+import spawn from 'cross-spawn'
+import fs from 'node:fs/promises'
+import path from 'node:path'
+
+/** Normalize a command declared as a string or an argv array. */
+export function splitCommand(command) {
+  if (Array.isArray(command)) {
+    if (command.length === 0 || command.some(part => typeof part !== 'string')) {
+      throw new Error('command array must contain at least one non-empty string')
+    }
+    return { file: command[0], prefix: command.slice(1) }
+  }
+  if (typeof command !== 'string' || command.trim() === '') {
+    throw new Error('command must be a non-empty string or array of strings')
+  }
+  return { file: command, prefix: [] }
+}
+
+/**
+ * Run a child process with a hard timeout and cooperative cancellation.
+ * Returns stdout/stderr as strings (bounded), never rejects on a non-zero exit.
+ */
+export function runProcess({
+  command,
+  args = [],
+  cwd,
+  env,
+  timeoutMs = 0,
+  signal,
+  maxBuffer = 16 * 1024 * 1024,
+}) {
+  return new Promise(resolve => {
+    let child
+    try {
+      child = spawn(command, args, {
+        cwd,
+        env: { ...process.env, ...env },
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        detached: process.platform !== 'win32',
+      })
+    } catch (error) {
+      resolve({
+        command,
+        args,
+        exitCode: null,
+        signal: null,
+        stdout: '',
+        stderr: '',
+        timedOut: false,
+        aborted: false,
+        error,
+        truncated: false,
+        durationMs: 0,
+      })
+      return
+    }
+
+    const startedAt = Date.now()
+    let stdout = ''
+    let stderr = ''
+    let truncated = false
+    let timedOut = false
+    let aborted = false
+    let settled = false
+
+    const append = (current, chunk) => {
+      if (current.length >= maxBuffer) {
+        truncated = true
+        return current
+      }
+      const remaining = maxBuffer - current.length
+      const text = chunk.toString('utf8')
+      if (text.length > remaining) truncated = true
+      return current + text.slice(0, remaining)
+    }
+
+    child.stdout.on('data', chunk => {
+      stdout = append(stdout, chunk)
+    })
+    child.stderr.on('data', chunk => {
+      stderr = append(stderr, chunk)
+    })
+
+    const timer = timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true
+          killTree(child)
+        }, timeoutMs)
+      : undefined
+
+    const onAbort = () => {
+      aborted = true
+      killTree(child)
+    }
+    if (signal) {
+      if (signal.aborted) onAbort()
+      else signal.addEventListener('abort', onAbort, { once: true })
+    }
+
+    const finish = (exitCode, signalName, error) => {
+      if (settled) return
+      settled = true
+      if (timer) clearTimeout(timer)
+      if (signal) signal.removeEventListener('abort', onAbort)
+      resolve({
+        command,
+        args,
+        exitCode,
+        signal: signalName,
+        stdout,
+        stderr,
+        timedOut,
+        aborted,
+        error,
+        truncated,
+        durationMs: Date.now() - startedAt,
+      })
+    }
+
+    child.on('error', error => finish(null, null, error))
+    child.on('close', (code, signalName) => finish(code, signalName, undefined))
+  })
+}
+
+/** Run a shell command in `cwd` using the platform shell. */
+export function runShell(command, options = {}) {
+  if (process.platform === 'win32') {
+    const comspec = process.env.ComSpec || 'cmd.exe'
+    return runProcess({
+      ...options,
+      command: comspec,
+      args: ['/d', '/s', '/c', command],
+    })
+  }
+  return runProcess({
+    ...options,
+    command: '/bin/sh',
+    args: ['-c', command],
+  })
+}
+
+/** Kill the child and every descendant. Best effort on both platforms. */
+export function killTree(child) {
+  if (!child || child.pid === undefined) return
+  if (process.platform === 'win32') {
+    try {
+      spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+        stdio: 'ignore',
+        windowsHide: true,
+      })
+    } catch {
+      try { child.kill() } catch { /* already gone */ }
+    }
+    return
+  }
+  try {
+    process.kill(-child.pid, 'SIGKILL')
+  } catch {
+    try { child.kill('SIGKILL') } catch { /* already gone */ }
+  }
+}
+
+/** Copy a fixture directory into an isolated work directory. */
+export async function copyFixture(source, destination) {
+  await fs.cp(source, destination, { recursive: true, force: true })
+}
+
+/** Write a file, creating parent directories as needed. */
+export async function writeFile(file, content) {
+  await fs.mkdir(path.dirname(file), { recursive: true })
+  await fs.writeFile(file, content, 'utf8')
+}
+
+/** Resolve a relative path and reject escapes outside `root`. */
+export function resolveInside(root, relative) {
+  const base = path.resolve(root)
+  const target = path.resolve(base, relative)
+  const prefix = base.endsWith(path.sep) ? base : `${base}${path.sep}`
+  if (target !== base && !target.startsWith(prefix)) {
+    throw new Error(`path escapes the case workspace: ${relative}`)
+  }
+  return target
+}
+
+/** Truncate a string for bounded evidence files. */
+export function truncate(value, max) {
+  if (typeof value !== 'string') return value
+  return value.length > max ? `${value.slice(0, max)}…` : value
+}
+
+/** Human-readable duration. */
+export function formatDuration(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return '—'
+  if (ms < 1000) return `${Math.round(ms)}ms`
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
+  const minutes = Math.floor(ms / 60_000)
+  const seconds = Math.round((ms % 60_000) / 1000)
+  return `${minutes}m ${seconds}s`
+}
+
+/** Human-readable large numbers. */
+export function formatNumber(value) {
+  if (!Number.isFinite(value)) return '—'
+  if (Math.abs(value) >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
+  if (Math.abs(value) >= 1_000) return `${(value / 1_000).toFixed(1)}k`
+  return String(Math.round(value))
+}
+
+/** Estimated USD cost from aggregated token usage and suite pricing. */
+export function estimateCost(usage, pricing) {
+  if (!pricing || typeof pricing !== 'object') return null
+  const input = usage.inputTokens ?? 0
+  const output = usage.outputTokens ?? 0
+  const cacheRead = usage.cacheReadTokens ?? 0
+  const billedInput = Math.max(0, input - cacheRead)
+  const rate = (key, fallback) => {
+    const value = pricing[key]
+    return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+  }
+  const inputRate = rate('inputPerMTok', rate('input', 0))
+  const outputRate = rate('outputPerMTok', rate('output', 0))
+  const cacheReadRate = rate('cacheReadPerMTok', inputRate)
+  return (
+    (billedInput / 1_000_000) * inputRate +
+    (cacheRead / 1_000_000) * cacheReadRate +
+    (output / 1_000_000) * outputRate
+  )
+}

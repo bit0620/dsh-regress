@@ -1,0 +1,245 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { runSuite } from './runner.js'
+import { formatDuration, writeFile } from './util.js'
+
+const VERSION = JSON.parse(
+  fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+).version
+
+export async function main(argv) {
+  if (argv.length === 0 || argv.includes('--help') || argv.includes('-h')) {
+    printHelp()
+    return
+  }
+  if (argv.includes('--version') || argv.includes('-v')) {
+    process.stdout.write(`dsh-regress ${VERSION}\n`)
+    return
+  }
+
+  const [command, ...rest] = argv
+  switch (command) {
+    case 'run':
+      return runCommand(rest)
+    case 'init':
+      return initCommand(rest)
+    default:
+      throw new Error(`unknown command "${command}". Run dsh-regress --help.`)
+  }
+}
+
+async function runCommand(argv) {
+  const { flags, positional } = parseFlags(argv)
+  const suite = positional[0]
+  if (!suite) throw new Error('run needs a suite path: dsh-regress run eval.yml')
+
+  const cwd = flags.cwd ? path.resolve(flags.cwd) : process.cwd()
+  const results = await runSuite(suite, {
+    cwd,
+    outDir: flags.out,
+    baseline: flags.baseline,
+    repeat: integerFlag(flags.repeat, '--repeat'),
+    concurrency: integerFlag(flags.concurrency, '--concurrency'),
+    judge: flags.judge === undefined ? undefined : Boolean(flags.judge),
+    profile: flags.profile,
+    lang: flags.lang,
+  }, {
+    onCaseStart: ({ caseDef, index, total }) => {
+      if (flags.quiet) return
+      process.stderr.write(`[${index + 1}/${total}] ${caseDef.id} …\n`)
+    },
+    onCaseDone: ({ caseResult }) => {
+      if (flags.quiet) return
+      const verdict = caseResult.ok ? 'PASS' : caseResult.flaky ? 'FLAKY' : 'FAIL'
+      const attempts = caseResult.attempts.length
+      process.stderr.write(`      ${verdict} ${caseResult.id} (${attempts} attempt${attempts === 1 ? '' : 's'})\n`)
+    },
+  })
+
+  if (flags.json) {
+    process.stdout.write(`${JSON.stringify(selectSummary(results), null, 2)}\n`)
+  } else {
+    printSummary(results)
+  }
+
+  if (!results.gate.ok && !flags['allow-fail']) {
+    process.exitCode = 1
+  }
+}
+
+async function initCommand(argv) {
+  const { flags, positional } = parseFlags(argv)
+  const target = path.resolve(positional[0] ?? 'dsh-regress-demo')
+  const force = flags.force === true
+
+  const files = {
+    'eval.yml': `name: hello-regression
+description: A tiny suite that proves dsh-regress is wired correctly.
+dsh:
+  command: dsh
+  profile: headless
+  permissionMode: workspace-write
+  approvalPolicy: never
+  timeoutMs: 180000
+cases:
+  - id: fix-add
+    fixture: fixtures/hello
+    task: |
+      Fix the bug in src/math.js so that \`node test.js\` exits 0.
+      Do not change test.js.
+    checks:
+      - type: command
+        run: node test.js
+        expectExit: 0
+      - type: file_contains
+        path: src/math.js
+        text: "return a + b"
+`,
+    'fixtures/hello/package.json': `{
+  "name": "hello-fixture",
+  "private": true,
+  "type": "module"
+}
+`,
+    'fixtures/hello/src/math.js': `export function add(a, b) {
+  return a - b
+}
+`,
+    'fixtures/hello/test.js': `import { add } from './src/math.js'
+
+if (add(2, 3) !== 5) {
+  console.error('add(2, 3) must be 5')
+  process.exit(1)
+}
+
+console.log('ok')
+`,
+  }
+
+  for (const [relative, content] of Object.entries(files)) {
+    const file = path.join(target, relative)
+    if (fs.existsSync(file) && !force) {
+      throw new Error(`${file} already exists; pass --force to overwrite`)
+    }
+    await writeFile(file, content)
+  }
+
+  process.stdout.write(`Created ${target}\n\nNext:\n  dsh-regress run ${path.join(target, 'eval.yml')}\n`)
+}
+
+function selectSummary(results) {
+  return {
+    runId: results.runId,
+    suite: results.suite,
+    durationMs: results.durationMs,
+    summary: results.summary,
+    comparison: results.comparison,
+    gate: results.gate,
+    paths: results.paths,
+  }
+}
+
+function printSummary(results) {
+  const { summary } = results
+  const verdict = results.gate.ok ? 'PASS' : 'FAIL'
+  process.stdout.write(`\n${verdict} ${summary.passed}/${summary.total} cases passed (${(summary.passRate * 100).toFixed(1)}%)\n`)
+  process.stdout.write(
+    `time ${formatDuration(results.durationMs)} · tools ${summary.toolCalls} · tokens ${summary.usage.totalTokens}` +
+    (summary.estimatedCostUsd !== null ? ` · ~$${summary.estimatedCostUsd.toFixed(4)}` : '') +
+    '\n',
+  )
+  if (summary.failedCases.length > 0) {
+    process.stdout.write(`failed: ${summary.failedCases.join(', ')}\n`)
+  }
+  if (results.comparison) {
+    const { regressions, fixed } = results.comparison
+    process.stdout.write(`regressions: ${regressions.length === 0 ? 'none' : regressions.join(', ')}\n`)
+    process.stdout.write(`fixed: ${fixed.length === 0 ? 'none' : fixed.join(', ')}\n`)
+  }
+  if (results.gate.reasons.length > 0) {
+    for (const reason of results.gate.reasons) process.stdout.write(`gate: ${reason}\n`)
+  }
+  process.stdout.write(`\nreport  ${results.paths.reportHtml}\n`)
+  process.stdout.write(`results ${results.paths.results}\n`)
+}
+
+function parseFlags(argv) {
+  const flags = {}
+  const positional = []
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index]
+    if (arg === '--') {
+      positional.push(...argv.slice(index + 1))
+      break
+    }
+    if (!arg.startsWith('--')) {
+      positional.push(arg)
+      continue
+    }
+    let name = arg.slice(2)
+    let value = true
+    if (name.startsWith('no-')) {
+      name = name.slice(3)
+      value = false
+    } else if (name.includes('=')) {
+      const at = name.indexOf('=')
+      value = name.slice(at + 1)
+      name = name.slice(0, at)
+    } else if (index + 1 < argv.length && !argv[index + 1].startsWith('--')) {
+      value = argv[index + 1]
+      index += 1
+    }
+    flags[name] = value
+  }
+  return { flags, positional }
+}
+
+function integerFlag(value, label) {
+  if (value === undefined || value === true) return undefined
+  const number = Number(value)
+  if (!Number.isInteger(number) || number < 1) {
+    throw new Error(`${label} must be a positive integer`)
+  }
+  return number
+}
+
+function printHelp() {
+  process.stdout.write(`dsh-regress ${VERSION} — regression testing for DeepSeek Harness agents
+
+Usage:
+  dsh-regress run <suite.yml> [options]
+  dsh-regress init [dir] [--force]
+  dsh-regress --version
+
+Options for run:
+  --cwd <dir>           Base directory for relative paths (default: cwd)
+  --out <dir>           Output directory (default: <suite>/.dsh-eval/runs/<runId>)
+  --baseline <file>     Previous results.json for regression gating
+  --repeat <n>          Run every case n times
+  --concurrency <n>     Run up to n cases in parallel
+  --no-judge            Skip judge-type checks
+  --profile <name>      DSH profile override (useful for model matrices)
+  --json                Print a machine-readable summary
+  --allow-fail          Exit 0 even when the gate fails
+  --quiet               Suppress per-case progress
+  --lang <en|zh>        Report language (reserved)
+  -h, --help            Show this help
+  -v, --version         Show the version
+
+Suite shape:
+  name: string
+  dsh: { command, profile, permissionMode, approvalPolicy, timeoutMs, env }
+  repeat, concurrency, pricing, judge
+  cases:
+    - id, task | taskFile, fixture?, files?, setup?, checks[]
+
+Check types:
+  command, file_exists, file_contains, file_not_contains,
+  file_matches, json, regex, judge
+
+Examples:
+  dsh-regress init demo
+  dsh-regress run demo/eval.yml
+  dsh-regress run eval.yml --baseline .dsh-eval/runs/prev/results.json
+`)
+}
