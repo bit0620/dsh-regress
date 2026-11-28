@@ -4,7 +4,7 @@
   "description": "Regression testing for DeepSeek Harness agents: YAML eval suites, headless runs, deterministic checks, judge scoring and CI gates.",
   "type": "module",
   "bin": {
-    "dsh-regress": "./bin/dsh-regress.js"
+    "dsh-regress": "bin/dsh-regress.js"
   },
   "main": "./index.js",
   "exports": {
