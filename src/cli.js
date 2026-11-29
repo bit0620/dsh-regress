@@ -144,7 +144,7 @@ function printSummary(results) {
   const verdict = results.gate.ok ? 'PASS' : 'FAIL'
   process.stdout.write(`\n${verdict} ${summary.passed}/${summary.total} cases passed (${(summary.passRate * 100).toFixed(1)}%)\n`)
   process.stdout.write(
-    `time ${formatDuration(results.durationMs)} · tools ${summary.toolCalls} · tokens ${summary.usage.totalTokens}` +
+    `time ${formatDuration(results.durationMs)} · tools ${summary.toolCalls} · timeouts ${summary.timeouts} · tokens ${summary.usage.totalTokens}` +
     (summary.estimatedCostUsd !== null ? ` · ~$${summary.estimatedCostUsd.toFixed(4)}` : '') +
     '\n',
   )

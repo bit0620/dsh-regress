@@ -16,7 +16,7 @@ export function renderMarkdown(results) {
   lines.push(
     `**${summary.passed}/${summary.total} passed (${(summary.passRate * 100).toFixed(1)}%)** · ` +
     `${formatDuration(results.durationMs)} · ${summary.toolCalls} tool calls · ` +
-    `${formatNumber(summary.usage.totalTokens)} tokens` +
+    `${summary.timeouts} timeout(s) · ${formatNumber(summary.usage.totalTokens)} tokens` +
     (summary.estimatedCostUsd !== null ? ` · ~$${summary.estimatedCostUsd.toFixed(4)}` : ''),
   )
   lines.push('')
@@ -171,6 +171,7 @@ export function renderHtml(results) {
     <div class="stat"><span>${summary.passed}/${summary.total}</span><small>cases passed (${(summary.passRate * 100).toFixed(1)}%)</small></div>
     <div class="stat"><span>${escapeHtml(formatDuration(results.durationMs))}</span><small>wall time</small></div>
     <div class="stat"><span>${summary.toolCalls}</span><small>tool calls (${summary.toolErrors} errors)</small></div>
+    <div class="stat"><span>${summary.timeouts}</span><small>timeouts</small></div>
     <div class="stat"><span>${escapeHtml(formatNumber(summary.usage.totalTokens))}</span><small>tokens</small></div>
     ${cost}
     <div class="stat"><span>${summary.flakyCases.length}</span><small>flaky cases</small></div>

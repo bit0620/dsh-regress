@@ -94,6 +94,21 @@ test('can score checks without gating on process exit', async () => {
   assert.equal(results.gate.ok, true)
 })
 
+test('reports timeouts in the summary', async () => {
+  const root = await makeTempDir()
+  await writeFixture(root)
+  const suite = await writeSuite(root, {
+    name: 'timeout-suite',
+    task: 'FIX_MATH HANG',
+    dshTimeoutMs: 800,
+  })
+  const results = await runSuite(suite, { cwd: root, outDir: path.join(root, 'out') })
+
+  assert.equal(results.summary.timeouts, 1)
+  assert.equal(results.cases[0].attempts[0].timedOut, true)
+  assert.equal(results.cases[0].ok, false)
+})
+
 test('repeat detects flaky cases', async () => {
   const root = await makeTempDir()
   await writeFixture(root)
