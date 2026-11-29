@@ -257,7 +257,7 @@ Issues and PRs are welcome. If `dsh-regress` catches a real regression in your w
 
 ## Related
 
-- [dsh-benchmark](https://github.com/bit0620/dsh-benchmark) — an open, reproducible DSH agent benchmark built on `dsh-regress` (7 tasks, 31 deterministic checks).
+- [dsh-benchmark](https://github.com/bit0620/dsh-benchmark) — an open, reproducible DSH agent benchmark built on `dsh-regress` (8-task starter suite / 39 checks, plus long and hard packs; 13 tasks / 54 checks in total).
 - [dsh-worldquant](https://github.com/bit0620/dsh-worldquant) — a finance plugin that bridges WorldQuant BRAIN MCP into DSH.
 - [dsh-reading-inbox](https://github.com/bit0620/dsh-reading-inbox) — a read-later inbox and web clipper plugin.
 

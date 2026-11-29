@@ -251,7 +251,7 @@ judge 会把任务、最终回答和截断后的工具摘要发给同一个 DSH 
 
 ## 相关项目 / Related
 
-- [dsh-benchmark](https://github.com/bit0620/dsh-benchmark) — 用 `dsh-regress` 跑公开、可复现的 DSH Agent 基准（7 个任务、31 个确定性检查）。
+- [dsh-benchmark](https://github.com/bit0620/dsh-benchmark) — 用 `dsh-regress` 跑公开、可复现的 DSH Agent 基准（starter 8 个任务/39 项检查，另有长任务包和严格契约包；共 13 个任务/54 项检查）。
 - [dsh-worldquant](https://github.com/bit0620/dsh-worldquant) — 把 WorldQuant BRAIN MCP 接进 DSH 的金融插件。
 - [dsh-reading-inbox](https://github.com/bit0620/dsh-reading-inbox) — 网页剪藏与阅读收件箱插件。
 
