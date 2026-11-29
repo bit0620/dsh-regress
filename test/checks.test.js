@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -43,6 +44,21 @@ test('file checks cover exists, text, regex, and negation', async () => {
     assert.deepEqual(results.map(item => item.ok), [
       true, false, true, false, true, true, false, true, false,
     ])
+  } finally {
+    await fs.rm(root, { recursive: true, force: true })
+  }
+})
+
+test('file_sha256 checks accept only an exact file digest', async () => {
+  const root = await makeWorkspace()
+  try {
+    const digest = createHash('sha256').update('hello world\n').digest('hex')
+    const results = await runChecks([
+      { type: 'file_sha256', path: 'note.txt', sha256: digest },
+      { type: 'file_sha256', path: 'note.txt', sha256: '0'.repeat(64) },
+    ], makeContext(root))
+
+    assert.deepEqual(results.map(item => item.ok), [true, false])
   } finally {
     await fs.rm(root, { recursive: true, force: true })
   }
