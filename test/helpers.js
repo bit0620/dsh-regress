@@ -44,6 +44,7 @@ export async function writeSuite(root, {
   task = 'FIX_MATH',
   extraChecks = [],
   requireExitZero,
+  dshTimeoutMs = 30000,
 } = {}) {
   const checks = [
     {
@@ -72,7 +73,7 @@ dsh:
   profile: headless
   permissionMode: workspace-write
   approvalPolicy: never
-  timeoutMs: 30000
+  timeoutMs: ${dshTimeoutMs}
 ${requireExitZero === false ? 'requireExitZero: false' : ''}
 cases:
   - id: ${id}

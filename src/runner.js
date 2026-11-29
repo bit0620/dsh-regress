@@ -90,6 +90,7 @@ export async function runSuite(suitePath, options = {}, hooks = {}) {
       passed: totals.passed,
       failed: caseResults.length - totals.passed,
       skipped: totals.skipped,
+      timeouts: totals.timeouts,
       passRate: caseResults.length === 0 ? 0 : totals.passed / caseResults.length,
       flakyCases: caseResults.filter(item => item.flaky).map(item => item.id),
       failedCases: caseResults.filter(item => !item.ok && !item.skipped).map(item => item.id),
@@ -336,6 +337,7 @@ function summarize(caseResults) {
   const usage = emptyUsage()
   let toolCalls = 0
   let toolErrors = 0
+  let timeouts = 0
   let skipped = 0
   let passed = 0
 
@@ -350,10 +352,11 @@ function summarize(caseResults) {
       }
       toolCalls += attempt.toolCalls?.length ?? 0
       toolErrors += attempt.toolErrorCount ?? 0
+      if (attempt.timedOut) timeouts += 1
     }
   }
 
-  return { passed, skipped, usage, toolCalls, toolErrors }
+  return { passed, skipped, timeouts, usage, toolCalls, toolErrors }
 }
 
 function emptyUsage() {

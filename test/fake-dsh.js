@@ -5,6 +5,8 @@ const args = process.argv.slice(2)
 const separator = args.indexOf('--')
 const task = separator >= 0 ? args.slice(separator + 1).join(' ') : args.at(-1) ?? ''
 
+if (task.includes('HANG')) setInterval(() => {}, 1000)
+
 const emit = event => process.stdout.write(`${JSON.stringify(event)}\n`)
 
 emit({ type: 'session', sessionId: 'fake-session', cwd: process.cwd() })
