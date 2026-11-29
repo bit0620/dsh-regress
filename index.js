@@ -66,6 +66,8 @@ export function apply(ctx) {
           failed: { type: 'integer' },
           passRate: { type: 'number' },
           durationMs: { type: 'number' },
+          timeouts: { type: 'integer' },
+          tokens: { type: 'integer' },
           resultsPath: { type: 'string' },
           reportPath: { type: 'string' },
           regressions: { type: 'array', items: { type: 'string' } },
@@ -120,6 +122,8 @@ export function apply(ctx) {
         failed: results.summary.failed,
         passRate: results.summary.passRate,
         durationMs: results.durationMs,
+        timeouts: results.summary.timeouts,
+        tokens: results.summary.usage.totalTokens,
         resultsPath: results.paths.results,
         reportPath: results.paths.reportHtml,
         regressions: results.comparison ? results.comparison.regressions : [],
@@ -144,6 +148,13 @@ function renderSummary(value) {
   if (value.fixed.length > 0) {
     lines.push(`fixed: ${value.fixed.join(', ')}`)
   }
+  lines.push(`time ${formatMs(value.durationMs)} · timeouts ${value.timeouts} · tokens ${value.tokens}`)
   lines.push(`report: ${value.reportPath}`)
   return lines.join('\n')
+}
+
+function formatMs(ms) {
+  if (!Number.isFinite(ms)) return '—'
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
+  return `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`
 }
