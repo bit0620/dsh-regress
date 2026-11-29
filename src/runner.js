@@ -30,6 +30,19 @@ export async function runSuite(suitePath, options = {}, hooks = {}) {
   const resolvedSuite = path.resolve(baseDir, suitePath)
   const suite = loadSuite(resolvedSuite)
   if (options.profile) suite.dsh.profile = options.profile
+  if (options.caseIds !== undefined) {
+    if (!Array.isArray(options.caseIds) || options.caseIds.length === 0 ||
+      options.caseIds.some(id => typeof id !== 'string' || id.trim() === '')) {
+      throw new Error('caseIds must be a non-empty array of strings')
+    }
+    const requested = new Set(options.caseIds)
+    const known = new Set(suite.cases.map(item => item.id))
+    const missing = [...requested].filter(id => !known.has(id))
+    if (missing.length > 0) {
+      throw new Error(`unknown case id${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}`)
+    }
+    suite.cases = suite.cases.filter(item => requested.has(item.id))
+  }
 
   const repeat = options.repeat ?? suite.repeat
   const concurrency = options.concurrency ?? suite.concurrency

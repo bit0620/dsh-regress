@@ -39,6 +39,11 @@ export function apply(ctx) {
           type: 'string',
           description: 'Path to a previous results.json. Adds pass-to-fail regression detection and a non-zero gate.',
         },
+        caseIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Run only these case ids.',
+        },
         judge: {
           type: 'boolean',
           description: 'Enable judge-type checks. Defaults to the suite setting.',
@@ -103,9 +108,15 @@ export function apply(ctx) {
       if (args.concurrency !== undefined && (!Number.isInteger(args.concurrency) || args.concurrency < 1)) {
         throw new Error('`concurrency` must be a positive integer')
       }
+      if (args.caseIds !== undefined &&
+        (!Array.isArray(args.caseIds) || args.caseIds.length === 0 ||
+          args.caseIds.some(id => typeof id !== 'string' || id.trim() === ''))) {
+        throw new Error('`caseIds` must be a non-empty array of strings')
+      }
 
       const results = await runSuite(args.suite, {
         cwd: args.cwd,
+        caseIds: args.caseIds,
         repeat: args.repeat,
         concurrency: args.concurrency,
         baseline: args.baseline,

@@ -144,6 +144,12 @@ dsh-regress run eval.yml --junit junit.xml
 
 Each case maps to one `<testcase>`; failures, timeouts, and skips map to `<failure>` / `<skipped>`. A timeout is a failure, never a skip.
 
+Run a subset while debugging:
+
+```sh
+dsh-regress run eval.yml --case fix-import,retry-client
+```
+
 ## Checks
 
 | Type | What it proves | Key fields |
