@@ -208,6 +208,10 @@ jobs:
 
 Keep a known-good `results.json` in the repo to gate every PR. Update it only when a behavior change is intentional.
 
+## AI maintenance
+
+Add the `ai-fix` label to an issue and Claude will reproduce it, make a minimal fix, run the tests, and open a Draft PR. Mention `@claude` in an issue or PR comment to ask a follow-up or continue a change. Configuration, permissions, and boundaries are in [docs/ai-maintainer.md](docs/ai-maintainer.md); a human always reviews and merges.
+
 ## Security
 
 An eval suite is code: `command` checks and the agent itself run in the case workspace, and a fixture may contain anything. Installing a plugin or running a suite executes third-party code with your permissions. Only run suites you trust, review `setup` and `command` checks before running them, and use a disposable profile or container for untrusted experiments.
