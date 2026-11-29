@@ -2,7 +2,7 @@
 
 [中文](README.md) | **English**
 
-> **pytest for DeepSeek Harness agents.** YAML eval suites, isolated workspaces, headless runs, deterministic checks, optional judge scoring, baseline diffs, and a self-contained HTML report.
+> **pytest for DeepSeek Harness agents.** YAML eval suites, isolated workspaces, headless runs, deterministic checks, optional judge scoring, baseline diffs, a self-contained HTML report, and JUnit XML (`--junit`).
 
 [![npm](https://img.shields.io/npm/v/dsh-regress?color=blue)](https://www.npmjs.com/package/dsh-regress)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -205,14 +205,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: npm install -g @deepseek-ai/dsh dsh-regress
-      - run: dsh-regress run eval/eval.yml --baseline eval/baseline/results.json
+      - run: dsh-regress run eval/eval.yml --baseline eval/baseline/results.json --junit junit.xml
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: dsh-regress-report
-          path: .dsh-eval/runs/**/report.html
+          path: |
+            .dsh-eval/runs/**/report.html
+            junit.xml
 ```
 
 Keep a known-good `results.json` in the repo to gate every PR. Update it only when a behavior change is intentional.
