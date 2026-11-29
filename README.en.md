@@ -5,6 +5,7 @@
 > **pytest for DeepSeek Harness agents.** YAML eval suites, isolated workspaces, headless runs, deterministic checks, optional judge scoring, baseline diffs, a self-contained HTML report, and JUnit XML (`--junit`).
 
 [![npm](https://img.shields.io/npm/v/dsh-regress?color=blue)](https://www.npmjs.com/package/dsh-regress)
+[![test](https://github.com/bit0620/dsh-regress/actions/workflows/test.yml/badge.svg)](https://github.com/bit0620/dsh-regress/actions/workflows/test.yml)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
 [![node](https://img.shields.io/badge/node-%3E%3D20-339933)](package.json)

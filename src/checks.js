@@ -112,9 +112,7 @@ async function checkFileContains(check, context, negate) {
   const ok = negate ? !matched : matched
   return {
     ok,
-    detail: negate
-      ? `${check.path} ${matched ? 'contains' : 'does not contain'} ${JSON.stringify(check.text)}`
-      : `${check.path} ${matched ? 'contains' : 'does not contain'} ${JSON.stringify(check.text)}`,
+    detail: `${check.path} ${matched ? 'contains' : 'does not contain'} ${JSON.stringify(check.text)}`,
   }
 }
 
