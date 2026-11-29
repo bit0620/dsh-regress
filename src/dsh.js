@@ -4,8 +4,9 @@ import { runProcess, splitCommand } from './util.js'
 /**
  * Run one headless DSH turn and parse its JSONL projection.
  *
- * `task` is passed after `--` so a task that starts with a dash is never
- * mistaken for a launcher flag.
+ * `task` is passed on stdin so a task that starts with a dash is never
+ * mistaken for a launcher flag, and Windows `.cmd` shims never see
+ * multi-line argv.
  */
 export async function runDsh({
   task,

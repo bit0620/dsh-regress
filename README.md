@@ -5,6 +5,7 @@
 > **DeepSeek Harness Agent 的 pytest。** 用 YAML 定义评测用例，在隔离工作区里跑 headless Agent，做确定性检查、可选 LLM Judge、baseline 回归门禁，并生成自包含 HTML 报告和 JUnit XML（`--junit`）。
 
 [![npm](https://img.shields.io/npm/v/dsh-regress?color=blue)](https://www.npmjs.com/package/dsh-regress)
+[![test](https://github.com/bit0620/dsh-regress/actions/workflows/test.yml/badge.svg)](https://github.com/bit0620/dsh-regress/actions/workflows/test.yml)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
 
