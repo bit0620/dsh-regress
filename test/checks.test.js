@@ -53,12 +53,15 @@ test('file_sha256 checks accept only an exact file digest', async () => {
   const root = await makeWorkspace()
   try {
     const digest = createHash('sha256').update('hello world\n').digest('hex')
+    await fs.writeFile(path.join(root, 'crlf.txt'), 'hello world\r\n', 'utf8')
     const results = await runChecks([
       { type: 'file_sha256', path: 'note.txt', sha256: digest },
       { type: 'file_sha256', path: 'note.txt', sha256: '0'.repeat(64) },
+      { type: 'file_sha256', path: 'crlf.txt', sha256: digest },
+      { type: 'file_sha256', path: 'crlf.txt', sha256: digest, raw: true },
     ], makeContext(root))
 
-    assert.deepEqual(results.map(item => item.ok), [true, false])
+    assert.deepEqual(results.map(item => item.ok), [true, false, true, false])
   } finally {
     await fs.rm(root, { recursive: true, force: true })
   }

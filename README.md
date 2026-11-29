@@ -138,7 +138,7 @@ pass → fail 会被判定为回归并非零退出；`--allow-fail` 只报告、
 | `file_contains` | 文本或正则存在 | `path`、`text`、`regex`、`flags` |
 | `file_not_contains` | 文本或正则不存在 | `path`、`text`、`regex`、`flags` |
 | `file_matches` | 文件匹配正则 | `path`、`pattern`、`flags` |
-| `file_sha256` | 文件摘要完全匹配 | `path`、`sha256`（64 位十六进制） |
+| `file_sha256` | 文件摘要完全匹配 | `path`、`sha256`（64 位十六进制）、`raw`（默认按 LF 归一化换行） |
 | `json` | JSON 值等于期望值 | `path`、`pathExpr`（`a.b[0]`）、`equals` |
 | `regex` | 最终回答或文件匹配正则 | `pattern`、`flags`、`path`（可选）、`negate` |
 | `judge` | 独立模型按 rubric 打分 | `rubric`、`minScore`（默认 `4`） |

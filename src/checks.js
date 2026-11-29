@@ -126,7 +126,10 @@ async function checkFileSha256(check, context) {
   } catch {
     return { ok: false, detail: `${check.path} could not be read` }
   }
-  const actual = createHash('sha256').update(content).digest('hex')
+  const bytes = check.raw === true
+    ? content
+    : Buffer.from(content.toString('utf8').replace(/\r\n/g, '\n'), 'utf8')
+  const actual = createHash('sha256').update(bytes).digest('hex')
   const expected = String(check.sha256).toLowerCase()
   return {
     ok: actual === expected,
