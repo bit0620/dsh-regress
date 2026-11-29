@@ -53,6 +53,6 @@
     "url": "git+https://github.com/Bit0620/dsh-regress.git"
   },
   "scripts": {
-    "test": "node --test test/checks.test.js test/runner.test.js test/plugin.test.js test/suite.test.js test/junit.test.js test/cli.test.js"
+    "test": "node --test test/checks.test.js test/runner.test.js test/plugin.test.js test/suite.test.js test/junit.test.js test/cli.test.js test/report.test.js"
   }
 }
