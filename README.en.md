@@ -193,7 +193,7 @@ The report shows pass rate, wall time, tool calls, tool errors, token usage, est
 The plugin registers one tool:
 
 ```
-eval_run(suite, cwd?, repeat?, concurrency?, baseline?, judge?, outDir?)
+eval_run(suite, cwd?, repeat?, concurrency?, baseline?, caseIds?, judge?, outDir?)
 ```
 
 Ask the agent: *"Run the checkout regression suite and compare it to the last run."* It returns a compact summary (pass rate, duration, timeouts, tokens) and the report path. Use `/eval`-style workflows through the tool; the CLI is the same engine.

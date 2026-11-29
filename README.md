@@ -187,7 +187,7 @@ dsh-regress run eval.yml --case fix-import,retry-client
 插件注册一个工具：
 
 ```
-eval_run(suite, cwd?, repeat?, concurrency?, baseline?, judge?, outDir?)
+eval_run(suite, cwd?, repeat?, concurrency?, baseline?, caseIds?, judge?, outDir?)
 ```
 
 对 Agent 说：“跑一下 checkout 回归套件，和上次对比。” 它会返回摘要（通过率、耗时、超时数、tokens）和报告路径。CLI 和插件共用同一个执行引擎。
