@@ -129,6 +129,14 @@ dsh-regress run eval.yml --baseline .dsh-eval/runs/20261127T090000-abc123/result
 
 pass → fail 会被判定为回归并非零退出；`--allow-fail` 只报告、不失败。
 
+CI 或测试看板需要 JUnit 时：
+
+```sh
+dsh-regress run eval.yml --junit junit.xml
+```
+
+每个 case 映射成一个 `<testcase>`；失败、超时、跳过分别映射为 `<failure>` / `<skipped>`。超时是失败，不会被算作跳过。
+
 ## 检查类型
 
 | 类型 | 证明什么 | 关键字段 |

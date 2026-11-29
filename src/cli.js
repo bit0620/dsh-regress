@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { renderJUnit } from './junit.js'
 import { runSuite } from './runner.js'
 import { formatDuration, writeFile } from './util.js'
 
@@ -55,6 +56,13 @@ async function runCommand(argv) {
       process.stderr.write(`      ${verdict} ${caseResult.id} (${attempts} attempt${attempts === 1 ? '' : 's'})\n`)
     },
   })
+
+  if (flags.junit !== undefined) {
+    if (flags.junit === true) throw new Error('--junit needs a path')
+    const junitPath = path.resolve(cwd, flags.junit)
+    await writeFile(junitPath, renderJUnit(results))
+    results.paths.junit = junitPath
+  }
 
   if (flags.json) {
     process.stdout.write(`${JSON.stringify(selectSummary(results), null, 2)}\n`)
@@ -161,6 +169,7 @@ function printSummary(results) {
   }
   process.stdout.write(`\nreport  ${results.paths.reportHtml}\n`)
   process.stdout.write(`results ${results.paths.results}\n`)
+  if (results.paths.junit) process.stdout.write(`junit   ${results.paths.junit}\n`)
 }
 
 function parseFlags(argv) {
@@ -220,6 +229,7 @@ Options for run:
   --no-judge            Skip judge-type checks
   --profile <name>      DSH profile override (useful for model matrices)
   --json                Print a machine-readable summary
+  --junit <file>        Also write a JUnit XML report
   --allow-fail          Exit 0 even when the gate fails
   --quiet               Suppress per-case progress
   --lang <en|zh>        Report language (reserved)

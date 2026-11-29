@@ -135,6 +135,14 @@ dsh-regress run eval.yml --baseline .dsh-eval/runs/20261127T090000-abc123/result
 
 A pass → fail transition is a regression and exits non-zero. `--allow-fail` reports without failing the shell.
 
+For CI dashboards that ingest JUnit:
+
+```sh
+dsh-regress run eval.yml --junit junit.xml
+```
+
+Each case maps to one `<testcase>`; failures, timeouts, and skips map to `<failure>` / `<skipped>`. A timeout is a failure, never a skip.
+
 ## Checks
 
 | Type | What it proves | Key fields |
