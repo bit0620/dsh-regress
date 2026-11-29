@@ -1,6 +1,6 @@
 {
   "name": "dsh-regress",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "DeepSeek Harness Agent 回归评测（中文优先）：YAML 用例、headless 运行、确定性检查、baseline 门禁、HTML 报告。",
   "type": "module",
   "bin": {
