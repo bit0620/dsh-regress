@@ -27,7 +27,6 @@ export async function runDsh({
   ]
   if (dsh.permissionMode) args.push('--permission-mode', dsh.permissionMode)
   if (dsh.approvalPolicy) args.push('--approval-policy', dsh.approvalPolicy)
-  args.push('--', task)
 
   const processResult = await runProcess({
     command: file,
@@ -36,6 +35,9 @@ export async function runDsh({
     env: { ...(dsh.env ?? {}), ...(env ?? {}) },
     timeoutMs: timeoutMs ?? dsh.timeoutMs,
     signal,
+    // Supplying the task on stdin avoids cmd.exe rejecting multi-line
+    // arguments when dsh resolves to a .cmd shim on Windows.
+    input: task,
   })
 
   const parsed = parseJsonLines(processResult.stdout)

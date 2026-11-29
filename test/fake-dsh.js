@@ -3,7 +3,15 @@ import fs from 'node:fs'
 
 const args = process.argv.slice(2)
 const separator = args.indexOf('--')
-const task = separator >= 0 ? args.slice(separator + 1).join(' ') : args.at(-1) ?? ''
+let stdin = ''
+try {
+  for await (const chunk of process.stdin) stdin += chunk
+} catch {
+  // stdin may be ignored in manual invocations
+}
+const task = separator >= 0
+  ? args.slice(separator + 1).join(' ')
+  : (stdin.trim() || args.at(-1) || '')
 
 if (task.includes('HANG')) setInterval(() => {}, 1000)
 

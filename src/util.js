@@ -29,6 +29,7 @@ export function runProcess({
   env,
   timeoutMs = 0,
   signal,
+  input,
   maxBuffer = 16 * 1024 * 1024,
 }) {
   return new Promise(resolve => {
@@ -38,7 +39,7 @@ export function runProcess({
         cwd,
         env: { ...process.env, ...env },
         windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
         detached: process.platform !== 'win32',
       })
     } catch (error) {
@@ -56,6 +57,11 @@ export function runProcess({
         durationMs: 0,
       })
       return
+    }
+
+    if (input !== undefined && child.stdin) {
+      child.stdin.on('error', () => {})
+      child.stdin.end(input)
     }
 
     const startedAt = Date.now()
