@@ -138,6 +138,12 @@ dsh-regress run eval.yml --junit junit.xml
 
 每个 case 映射成一个 `<testcase>`；失败、超时、跳过分别映射为 `<failure>` / `<skipped>`。超时是失败，不会被算作跳过。
 
+只跑部分用例（调试失败的 case）：
+
+```sh
+dsh-regress run eval.yml --case fix-import,retry-client
+```
+
 ## 检查类型
 
 | 类型 | 证明什么 | 关键字段 |

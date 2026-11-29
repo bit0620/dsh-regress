@@ -35,8 +35,10 @@ async function runCommand(argv) {
   if (!suite) throw new Error('run needs a suite path: dsh-regress run eval.yml')
 
   const cwd = flags.cwd ? path.resolve(flags.cwd) : process.cwd()
+  const caseIds = flags.case === undefined ? undefined : parseCaseIds(flags.case)
   const results = await runSuite(suite, {
     cwd,
+    caseIds,
     outDir: flags.out,
     baseline: flags.baseline,
     repeat: integerFlag(flags.repeat, '--repeat'),
@@ -203,6 +205,15 @@ function parseFlags(argv) {
   return { flags, positional }
 }
 
+function parseCaseIds(value) {
+  if (value === true || typeof value !== 'string') {
+    throw new Error('--case needs comma-separated case ids')
+  }
+  const ids = value.split(',').map(id => id.trim()).filter(Boolean)
+  if (ids.length === 0) throw new Error('--case needs at least one case id')
+  return ids
+}
+
 function integerFlag(value, label) {
   if (value === undefined || value === true) return undefined
   const number = Number(value)
@@ -224,6 +235,7 @@ Options for run:
   --cwd <dir>           Base directory for relative paths (default: cwd)
   --out <dir>           Output directory (default: <suite>/.dsh-eval/runs/<runId>)
   --baseline <file>     Previous results.json for regression gating
+  --case <ids>          Run only comma-separated case ids
   --repeat <n>          Run every case n times
   --concurrency <n>     Run up to n cases in parallel
   --no-judge            Skip judge-type checks

@@ -41,3 +41,15 @@ test('--junit without a path exits with a clear error', async () => {
   assert.equal(result.status, 2)
   assert.match(result.stderr, /--junit needs a path/)
 })
+test('--case passes the filter to the runner', async () => {
+  const root = await makeTempDir()
+  await writeFixture(root)
+  const suite = await writeSuite(root, { id: 'fix' })
+
+  const result = runCli(['run', suite, '--case', 'fix', '--quiet'], root)
+  assert.equal(result.status, 0, result.stderr)
+
+  const unknown = runCli(['run', suite, '--case', 'missing', '--quiet'], root)
+  assert.equal(unknown.status, 2)
+  assert.match(unknown.stderr, /unknown case id: missing/)
+})

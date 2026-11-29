@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import test from 'node:test'
 import { runSuite } from '../src/runner.js'
-import { makeTempDir, writeFixture, writeSuite } from './helpers.js'
+import { fakeDsh, makeTempDir, writeFixture, writeSuite } from './helpers.js'
 
 const require = createRequire(import.meta.url)
 const pkg = require('../package.json')
@@ -127,4 +127,42 @@ test('repeat detects flaky cases', async () => {
   assert.equal(results.cases[0].attempts.length, 2)
   assert.equal(results.cases[0].passRate, 1)
   assert.equal(results.summary.passed, 1)
+})
+test('caseIds runs only the requested cases', async () => {
+  const root = await makeTempDir()
+  await writeFixture(root)
+  const suite = path.join(root, 'multi.yml')
+  await fs.writeFile(suite, `name: multi-suite
+dsh:
+  command: [node, ${JSON.stringify(fakeDsh)}]
+  timeoutMs: 30000
+cases:
+  - id: first
+    fixture: fixtures/hello
+    task: FIX_MATH
+    checks:
+      - type: command
+        run: node test.js
+        expectExit: 0
+  - id: second
+    fixture: fixtures/hello
+    task: FIX_MATH
+    checks:
+      - type: command
+        run: node test.js
+        expectExit: 0
+`, 'utf8')
+
+  const results = await runSuite(suite, {
+    cwd: root,
+    outDir: path.join(root, 'out'),
+    caseIds: ['second'],
+  })
+
+  assert.equal(results.summary.total, 1)
+  assert.deepEqual(results.cases.map(item => item.id), ['second'])
+  await assert.rejects(
+    () => runSuite(suite, { cwd: root, outDir: path.join(root, 'out2'), caseIds: ['missing'] }),
+    /unknown case id: missing/,
+  )
 })
