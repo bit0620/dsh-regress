@@ -8,6 +8,7 @@ const CHECK_TYPES = new Set([
   'file_contains',
   'file_not_contains',
   'file_matches',
+  'file_sha256',
   'json',
   'regex',
   'judge',
@@ -184,7 +185,7 @@ function normalizeChecks(raw, id) {
     if (check.type === 'judge' && (typeof check.rubric !== 'string' || check.rubric.trim() === '')) {
       throw new Error(`case "${id}" checks[${index}] judge needs a non-empty rubric`)
     }
-    if (['file_exists', 'file_contains', 'file_not_contains', 'file_matches', 'json'].includes(check.type)) {
+    if (['file_exists', 'file_contains', 'file_not_contains', 'file_matches', 'file_sha256', 'json'].includes(check.type)) {
       if (typeof check.path !== 'string' || check.path.trim() === '') {
         throw new Error(`case "${id}" checks[${index}] needs a non-empty path`)
       }
@@ -194,6 +195,9 @@ function normalizeChecks(raw, id) {
     }
     if (check.type === 'file_matches' && typeof check.pattern !== 'string') {
       throw new Error(`case "${id}" checks[${index}] needs pattern`)
+    }
+    if (check.type === 'file_sha256' && !/^[a-f0-9]{64}$/i.test(check.sha256 ?? '')) {
+      throw new Error(`case "${id}" checks[${index}] needs a 64-character sha256`)
     }
     if (check.type === 'regex' && typeof check.pattern !== 'string') {
       throw new Error(`case "${id}" checks[${index}] needs pattern`)

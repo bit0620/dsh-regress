@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
 import { resolveInside, runShell } from './util.js'
@@ -45,6 +46,8 @@ async function runCheck(check, context) {
       return checkFileContains(check, context, true)
     case 'file_matches':
       return checkFileMatches(check, context)
+    case 'file_sha256':
+      return checkFileSha256(check, context)
     case 'json':
       return checkJson(check, context)
     case 'regex':
@@ -112,6 +115,22 @@ async function checkFileContains(check, context, negate) {
     detail: negate
       ? `${check.path} ${matched ? 'contains' : 'does not contain'} ${JSON.stringify(check.text)}`
       : `${check.path} ${matched ? 'contains' : 'does not contain'} ${JSON.stringify(check.text)}`,
+  }
+}
+
+async function checkFileSha256(check, context) {
+  const target = resolveInside(context.workDir, check.path)
+  let content
+  try {
+    content = await fs.readFile(target)
+  } catch {
+    return { ok: false, detail: `${check.path} could not be read` }
+  }
+  const actual = createHash('sha256').update(content).digest('hex')
+  const expected = String(check.sha256).toLowerCase()
+  return {
+    ok: actual === expected,
+    detail: `${check.path} sha256 ${actual} (expected ${expected})`,
   }
 }
 
