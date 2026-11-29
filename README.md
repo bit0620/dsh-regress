@@ -2,7 +2,7 @@
 
 **中文** | [English](README.en.md)
 
-> **DeepSeek Harness Agent 的 pytest。** 用 YAML 定义评测用例，在隔离工作区里跑 headless Agent，做确定性检查、可选 LLM Judge、baseline 回归门禁，并生成自包含 HTML 报告。
+> **DeepSeek Harness Agent 的 pytest。** 用 YAML 定义评测用例，在隔离工作区里跑 headless Agent，做确定性检查、可选 LLM Judge、baseline 回归门禁，并生成自包含 HTML 报告和 JUnit XML（`--junit`）。
 
 [![npm](https://img.shields.io/npm/v/dsh-regress?color=blue)](https://www.npmjs.com/package/dsh-regress)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -199,14 +199,16 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - run: npm install -g @deepseek-ai/dsh dsh-regress
-      - run: dsh-regress run eval/eval.yml --baseline eval/baseline/results.json
+      - run: dsh-regress run eval/eval.yml --baseline eval/baseline/results.json --junit junit.xml
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: dsh-regress-report
-          path: .dsh-eval/runs/**/report.html
+          path: |
+            .dsh-eval/runs/**/report.html
+            junit.xml
 ```
 
 把一份已知良好的 `results.json` 放进仓库，就能给每个 PR 加门禁；只有刻意改变行为时才更新 baseline。
