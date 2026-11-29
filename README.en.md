@@ -238,6 +238,12 @@ The judge sends the task, final answer, and a bounded tool summary to the same D
 
 Issues and PRs are welcome. If `dsh-regress` catches a real regression in your workflow, open an issue with the suite (redacted) — those cases make the eval packs better.
 
+## Related
+
+- [dsh-benchmark](https://github.com/bit0620/dsh-benchmark) — an open, reproducible DSH agent benchmark built on `dsh-regress` (7 tasks, 31 deterministic checks).
+- [dsh-worldquant](https://github.com/bit0620/dsh-worldquant) — a finance plugin that bridges WorldQuant BRAIN MCP into DSH.
+- [dsh-reading-inbox](https://github.com/bit0620/dsh-reading-inbox) — a read-later inbox and web clipper plugin.
+
 ## License
 
 MIT © 2026 Bit0620
