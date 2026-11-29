@@ -202,6 +202,10 @@ jobs:
 
 把一份已知良好的 `results.json` 放进仓库，就能给每个 PR 加门禁；只有刻意改变行为时才更新 baseline。
 
+## AI 维护
+
+给 issue 打上 `ai-fix` 标签，Claude 会复现问题、做最小修改、跑测试并开一个 Draft PR；在 issue 或 PR 评论里 `@claude` 可以让它继续追问或修改。完整配置、权限和边界见 [docs/ai-maintainer.md](docs/ai-maintainer.md)，合并始终由人审阅后点击。
+
 ## 安全
 
 一个 eval suite 就是代码：`command` 检查和 Agent 本身都会在用例工作区里执行，fixture 里也可能有任意内容。安装插件或运行 suite 等于以你的权限执行第三方代码。只运行你信任的 suite；运行前 review `setup` 和 `command` 检查；不可信实验请使用一次性 profile 或容器。
