@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { runChecks } from './checks.js'
 import { runDsh } from './dsh.js'
@@ -7,6 +8,9 @@ import { judgeAttempt } from './judge.js'
 import { writeReports } from './report.js'
 import { loadSuite } from './suite.js'
 import { copyFixture, estimateCost, resolveInside, runShell, truncate, writeFile } from './util.js'
+
+const require = createRequire(import.meta.url)
+const TOOL_VERSION = require('../package.json').version
 
 const USAGE_KEYS = [
   'inputTokens',
@@ -62,7 +66,7 @@ export async function runSuite(suitePath, options = {}, hooks = {}) {
   const totals = summarize(caseResults)
   const results = {
     schemaVersion: 1,
-    tool: { name: 'dsh-regress', version: '0.1.0' },
+    tool: { name: 'dsh-regress', version: TOOL_VERSION },
     runId,
     suite: {
       name: suite.name,

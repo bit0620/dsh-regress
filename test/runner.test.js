@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import test from 'node:test'
 import { runSuite } from '../src/runner.js'
 import { makeTempDir, writeFixture, writeSuite } from './helpers.js'
+
+const require = createRequire(import.meta.url)
+const pkg = require('../package.json')
 
 test('runs a passing suite and writes reports', async () => {
   const root = await makeTempDir()
@@ -31,6 +35,7 @@ test('runs a passing suite and writes reports', async () => {
   assert.match(html, /test-suite/)
   const json = JSON.parse(await fs.readFile(results.paths.results, 'utf8'))
   assert.equal(json.runId, results.runId)
+  assert.equal(json.tool.version, pkg.version)
   await fs.access(results.paths.reportMarkdown)
   await fs.access(path.join(outDir, 'suite.yml'))
   const transcript = await fs.readFile(
