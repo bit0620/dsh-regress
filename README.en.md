@@ -144,7 +144,7 @@ A pass → fail transition is a regression and exits non-zero. `--allow-fail` re
 | `file_contains` | Text or a regex is present | `path`, `text`, `regex`, `flags` |
 | `file_not_contains` | Text or a regex is absent | `path`, `text`, `regex`, `flags` |
 | `file_matches` | A regex matches the file | `path`, `pattern`, `flags` |
-| `file_sha256` | The file digest matches exactly | `path`, `sha256` (64 hex chars) |
+| `file_sha256` | The file digest matches exactly | `path`, `sha256` (64 hex chars), `raw` (default normalizes newlines to LF) |
 | `json` | A JSON value equals the expected value | `path`, `pathExpr` (`a.b[0]`), `equals` |
 | `regex` | A regex matches the final answer or a file | `pattern`, `flags`, `path` (optional), `negate` |
 | `judge` | An independent model scores against a rubric | `rubric`, `minScore` (default `4`) |
