@@ -119,7 +119,7 @@ export function apply(ctx) {
         passed: results.summary.passed,
         failed: results.summary.failed,
         passRate: results.summary.passRate,
-        durationMs: results.summary.durationMs,
+        durationMs: results.durationMs,
         resultsPath: results.paths.results,
         reportPath: results.paths.reportHtml,
         regressions: results.comparison ? results.comparison.regressions : [],

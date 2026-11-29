@@ -31,6 +31,8 @@ test('registers eval_run and executes a suite through the tool', async () => {
   assert.equal(value.total, 1)
   assert.equal(value.passed, 1)
   assert.equal(value.failed, 0)
+  assert.equal(Number.isFinite(value.durationMs), true)
+  assert.equal(value.durationMs >= 0, true)
   assert.deepEqual(value.failedCases, [])
   await fs.access(value.reportPath)
   await fs.access(value.resultsPath)
