@@ -83,6 +83,14 @@ test('renders per-case time as the sum of its attempts', () => {
   assert.match(xml, /<testcase classname="dsh-regress" name="bad check &amp; &quot;quote&quot;" time="3\.000">/)
 })
 
+test('replaces XML-invalid control characters', () => {
+  const xml = renderJUnit(makeResults({
+    suite: { name: 'a\u0000b\u001bc', file: 'eval.yml' },
+  }))
+  assert.doesNotMatch(xml, /[\u0000\u001b]/)
+  assert.match(xml, /a�b�c/)
+})
+
 test('renders an empty suite without crashing', () => {
   const xml = renderJUnit(makeResults({
     cases: [],
