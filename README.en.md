@@ -66,6 +66,10 @@ npx dsh-regress run demo/eval.yml
 
 Requirements: Node.js ≥ 20 and a working `dsh` on `PATH` (`DSH_BIN` overrides it).
 
+## Agent Skill / SkillHub
+
+The repo ships a reusable skill at [`.agents/skills/dsh-regress/SKILL.md`](.agents/skills/dsh-regress/SKILL.md): a regression-testing workflow for any DSH project, not the contribution rules for this repository. Agent Skills clients can read it directly; search `dsh-regress` on SkillHub to view and install it.
+
 ## A suite
 
 ```yaml

@@ -7,6 +7,7 @@
 - [docs/code-standards.md](docs/code-standards.md) — 这个仓库的硬规则
 - [LESSONS.md](LESSONS.md) — 已经付过学费的错误
 - [docs/contributors.md](docs/contributors.md) — 审查外部 PR 时先读
+- [.agents/skills/dsh-regress/SKILL.md](.agents/skills/dsh-regress/SKILL.md) — 可复用 Agent Skill：教任意 DSH 项目写回归评测；本文件只讲本仓库的开发规范
 
 ## 不可破坏的约束
 
