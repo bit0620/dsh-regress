@@ -61,6 +61,10 @@ npx dsh-regress run demo/eval.yml
 
 要求 Node.js ≥ 20，以及 `PATH` 上可用的 `dsh`（可用 `DSH_BIN` 覆盖）。
 
+## Agent Skill / SkillHub
+
+仓库内置可复用技能 [`.agents/skills/dsh-regress/SKILL.md`](.agents/skills/dsh-regress/SKILL.md)：面向任意 DSH 项目的回归评测工作流，不是本仓库的开发规范。支持 Agent Skills 的客户端可以直接读取；SkillHub 搜索 `dsh-regress` 可查看和安装。
+
 ## 一个 Suite
 
 ```yaml
