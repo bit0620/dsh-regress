@@ -8,6 +8,7 @@
 [![test](https://github.com/bit0620/dsh-regress/actions/workflows/test.yml/badge.svg)](https://github.com/bit0620/dsh-regress/actions/workflows/test.yml)
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
+[![dsh](https://img.shields.io/badge/dsh-0.2.x%20%7C%200.3.0--rc.3%2B-1f6feb)](package.json)
 
 DSH 让 Agent 很容易搭，也很容易改坏：一次 prompt 修改、一次模型升级、一次工具重构、装了一个新插件，昨天还稳定的工作流今天就可能悄悄失效。`dsh-regress` 把“我试了一下，感觉还行”变成可重复执行的门禁。
 
@@ -59,7 +60,7 @@ npx dsh-regress init demo
 npx dsh-regress run demo/eval.yml
 ```
 
-要求 Node.js ≥ 20，以及 `PATH` 上可用的 `dsh`（可用 `DSH_BIN` 覆盖）。
+要求 Node.js ≥ 20，以及 `PATH` 上可用的 `dsh`（可用 `DSH_BIN` 覆盖）。插件支持 **DSH 0.2.x 或 0.3.0-rc.3+（< 0.4.0）**。
 
 ## Agent Skill / SkillHub
 
