@@ -9,6 +9,7 @@
 [![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
 [![node](https://img.shields.io/badge/node-%3E%3D20-339933)](package.json)
+[![dsh](https://img.shields.io/badge/dsh-0.2.x%20%7C%200.3.0--rc.3%2B-1f6feb)](package.json)
 
 DeepSeek Harness makes agents easy to build and easy to change. That is the problem: a prompt edit, a model upgrade, a tool rewrite, or a new plugin can silently break a workflow that worked yesterday. `dsh-regress` turns "it seemed fine when I tried it" into a repeatable gate.
 
@@ -64,7 +65,7 @@ npx dsh-regress init demo
 npx dsh-regress run demo/eval.yml
 ```
 
-Requirements: Node.js ≥ 20 and a working `dsh` on `PATH` (`DSH_BIN` overrides it).
+Requirements: Node.js ≥ 20 and a working `dsh` on `PATH` (`DSH_BIN` overrides it). The plugin supports **DSH 0.2.x or 0.3.0-rc.3+ (< 0.4.0)**.
 
 ## Agent Skill / SkillHub
 
