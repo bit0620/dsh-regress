@@ -46,6 +46,16 @@ export async function judgeAttempt({
     await writeFile(path.join(judgeDir, 'judge-stderr.log'), run.process.stderr)
   }
 
+  if (run.process.timedOut || run.process.aborted) {
+    return {
+      score: 0,
+      reason: run.process.timedOut ? 'judge timeout' : 'judge aborted',
+      timedOut: run.process.timedOut,
+      aborted: run.process.aborted,
+      usage: run.summary.usage,
+      durationMs: run.process.durationMs,
+    }
+  }
   const parsed = parseScore(raw)
   if (parsed === null) {
     return {

@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import fs from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -6,7 +6,8 @@ import { runChecks } from './checks.js'
 import { runDsh } from './dsh.js'
 import { judgeAttempt } from './judge.js'
 import { writeReports } from './report.js'
-import { loadSuite } from './suite.js'
+import { readReplay, readResults } from './replay.js'
+import { loadSuiteWithSnapshot } from './suite.js'
 import { copyFixture, estimateCost, resolveInside, runShell, truncate, writeFile } from './util.js'
 
 const require = createRequire(import.meta.url)
@@ -28,14 +29,51 @@ const USAGE_KEYS = [
 export async function runSuite(suitePath, options = {}, hooks = {}) {
   const baseDir = path.resolve(options.cwd ?? process.cwd())
   const resolvedSuite = path.resolve(baseDir, suitePath)
-  const suite = loadSuite(resolvedSuite)
+  const { suite, source, snapshot } = loadSuiteWithSnapshot(resolvedSuite)
   if (options.profile) suite.dsh.profile = options.profile
-  if (options.caseIds !== undefined) {
-    if (!Array.isArray(options.caseIds) || options.caseIds.length === 0 ||
-      options.caseIds.some(id => typeof id !== 'string' || id.trim() === '')) {
+  const retryTimeouts = options.retryTimeouts ?? 0
+  if (!Number.isInteger(retryTimeouts) || retryTimeouts < 0 || retryTimeouts > 3) {
+    throw new Error('retryTimeouts must be an integer from 0 to 3')
+  }
+  const repeat = options.repeat ?? suite.repeat
+  const concurrency = options.concurrency ?? suite.concurrency
+  const judgeEnabled = options.judge ?? suite.judge.enabled
+
+  if (!Number.isSafeInteger(repeat) || repeat < 1 || !Number.isSafeInteger(concurrency) || concurrency < 1) {
+    throw new Error('repeat and concurrency must be positive integers')
+  }
+  const config = {
+    repeat,
+    retryTimeouts,
+    concurrency,
+    judgeEnabled,
+    dsh: {
+      command: suite.dsh.command,
+      args: suite.dsh.args,
+      profile: suite.dsh.profile,
+      permissionMode: suite.dsh.permissionMode,
+      approvalPolicy: suite.dsh.approvalPolicy,
+      timeoutMs: suite.dsh.timeoutMs,
+    },
+  }
+  // Include resolved taskFile contents and DSH defaults, before filtering cases.
+  const fingerprint = createHash('sha256').update(JSON.stringify(suite)).digest('hex')
+  if (options.replay !== undefined && (options.caseIds !== undefined || options.outDir !== undefined)) {
+    throw new Error('replay cannot be combined with caseIds or outDir')
+  }
+  const baselinePath = options.baseline ? path.resolve(baseDir, options.baseline) : undefined
+  const baseline = baselinePath ? await readResults(baselinePath) : undefined
+  const baselineInfo = baseline && { file: baselinePath, runId: baseline.runId ?? null }
+  const replay = options.replay === undefined ? null : await readReplay(
+    path.resolve(baseDir, options.replay), { suite, source, fingerprint, config, baseline: baselineInfo },
+  )
+  const caseIds = replay?.caseIds ?? options.caseIds
+  if (caseIds !== undefined) {
+    if (!Array.isArray(caseIds) || caseIds.length === 0 ||
+      caseIds.some(id => typeof id !== 'string' || id.trim() === '')) {
       throw new Error('caseIds must be a non-empty array of strings')
     }
-    const requested = new Set(options.caseIds)
+    const requested = new Set(caseIds)
     const known = new Set(suite.cases.map(item => item.id))
     const missing = [...requested].filter(id => !known.has(id))
     if (missing.length > 0) {
@@ -44,21 +82,25 @@ export async function runSuite(suitePath, options = {}, hooks = {}) {
     suite.cases = suite.cases.filter(item => requested.has(item.id))
   }
 
-  const repeat = options.repeat ?? suite.repeat
-  const concurrency = options.concurrency ?? suite.concurrency
-  const judgeEnabled = options.judge ?? suite.judge.enabled
-
   const startedAt = new Date()
   const runId = makeRunId(startedAt)
   const outDir = options.outDir
     ? path.resolve(baseDir, options.outDir)
     : path.join(suite.dir, '.dsh-eval', 'runs', runId)
 
-  if (!options.outDir) {
-    await writeFile(path.join(suite.dir, '.dsh-eval', '.gitignore'), 'runs/\n')
+  if (options.outDir) {
+    await fs.mkdir(outDir, { recursive: true })
+  } else {
+    await fs.mkdir(path.dirname(outDir), { recursive: true })
+    await fs.mkdir(outDir) // Fail on a run ID collision rather than reusing evidence.
+    const ignore = path.join(suite.dir, '.dsh-eval', '.gitignore')
+    try {
+      await fs.writeFile(ignore, 'runs/\n', { flag: 'wx' })
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+    }
   }
-  await fs.mkdir(outDir, { recursive: true })
-  await writeFile(path.join(outDir, 'suite.yml'), await fs.readFile(suite.file, 'utf8'))
+  await writeFile(path.join(outDir, 'suite.yml'), snapshot)
 
   const caseResults = await mapLimit(suite.cases, concurrency, async (caseDef, index) => {
     if (hooks.onCaseStart) hooks.onCaseStart({ caseDef, index, total: suite.cases.length })
@@ -67,6 +109,7 @@ export async function runSuite(suitePath, options = {}, hooks = {}) {
       caseDef,
       index,
       repeat,
+      retryTimeouts,
       outDir,
       judgeEnabled,
       signal: hooks.signal,
@@ -81,33 +124,24 @@ export async function runSuite(suitePath, options = {}, hooks = {}) {
     schemaVersion: 1,
     tool: { name: 'dsh-regress', version: TOOL_VERSION },
     runId,
+    replayOf: replay?.runId ?? null,
     suite: {
       name: suite.name,
       description: suite.description,
       file: suite.file,
+      fingerprint,
     },
-    config: {
-      repeat,
-      concurrency,
-      judgeEnabled,
-      dsh: {
-        command: suite.dsh.command,
-        args: suite.dsh.args,
-        profile: suite.dsh.profile,
-        permissionMode: suite.dsh.permissionMode,
-        approvalPolicy: suite.dsh.approvalPolicy,
-        timeoutMs: suite.dsh.timeoutMs,
-      },
-    },
+    config,
     startedAt: startedAt.toISOString(),
     finishedAt: finishedAt.toISOString(),
     durationMs: finishedAt.getTime() - startedAt.getTime(),
     summary: {
       total: caseResults.length,
       passed: totals.passed,
-      failed: caseResults.length - totals.passed,
+      failed: caseResults.length - totals.passed - totals.skipped,
       skipped: totals.skipped,
       timeouts: totals.timeouts,
+      timeoutsByStage: totals.timeoutsByStage,
       passRate: caseResults.length === 0 ? 0 : totals.passed / caseResults.length,
       flakyCases: caseResults.filter(item => item.flaky).map(item => item.id),
       failedCases: caseResults.filter(item => !item.ok && !item.skipped).map(item => item.id),
@@ -122,14 +156,13 @@ export async function runSuite(suitePath, options = {}, hooks = {}) {
     paths: {},
   }
 
-  if (options.baseline) {
-    const baselinePath = path.resolve(baseDir, options.baseline)
-    const baseline = JSON.parse(await fs.readFile(baselinePath, 'utf8'))
-    results.baseline = { file: baselinePath, runId: baseline.runId ?? null }
+  if (baseline) {
+    results.baseline = baselineInfo
     results.comparison = compareBaseline(caseResults, baseline)
   }
 
   const gateReasons = []
+  if (totals.skipped > 0) gateReasons.push(`${totals.skipped} case(s) skipped due to cancellation`)
   if (results.summary.failed > 0) {
     gateReasons.push(`${results.summary.failed} case(s) failed`)
   }
@@ -158,43 +191,58 @@ export async function runSuite(suitePath, options = {}, hooks = {}) {
   return results
 }
 
-async function runCase({ suite, caseDef, index, repeat, outDir, judgeEnabled, signal }) {
+async function runCase({ suite, caseDef, index, repeat, retryTimeouts, outDir, judgeEnabled, signal }) {
   const caseDir = path.join(
     outDir,
     'cases',
     `${String(index + 1).padStart(2, '0')}-${caseDef.id}`,
   )
   const attempts = []
+  let error
 
-  for (let attemptNumber = 1; attemptNumber <= repeat; attemptNumber += 1) {
+  samples: for (let sample = 1; sample <= repeat; sample += 1) {
     if (signal?.aborted) {
       attempts.push({
-        attempt: attemptNumber,
+        attempt: attempts.length + 1,
+        sample,
+        retry: 0,
+        aborted: true,
         ok: false,
         skipped: true,
         error: 'run aborted before this attempt started',
         checks: [],
       })
-      continue
+      break
     }
-    attempts.push(await runAttempt({
-      suite,
-      caseDef,
-      attemptNumber,
-      caseDir,
-      judgeEnabled,
-      signal,
-    }))
+    // Retries are diagnostic. Every physical attempt still counts towards the gate.
+    for (let retry = 0; retry <= retryTimeouts; retry += 1) {
+      let attempt
+      try {
+        attempt = await runAttempt({
+          suite, caseDef, attemptNumber: attempts.length + 1, sample, retry,
+          caseDir, judgeEnabled, signal,
+        })
+      } catch (cause) {
+        // A later workspace or persistence error must not discard earlier evidence.
+        error = cause instanceof Error ? cause.message : String(cause)
+        break samples
+      }
+      attempts.push(attempt)
+      // Repeating a turn after tool activity could duplicate external side effects.
+      if (signal?.aborted || caseDef.setup.length || attempt.timeoutStage !== 'agent' ||
+          attempt.error || attempt.toolCalls.length || attempt.terminalReason || attempt.finalText) break
+    }
   }
 
   const completed = attempts.filter(attempt => !attempt.skipped)
   const passed = attempts.filter(attempt => attempt.ok).length
   const passRate = completed.length === 0 ? 0 : passed / completed.length
-  const ok = completed.length > 0 && passed === attempts.length
+  const ok = error === undefined && completed.length > 0 && passed === attempts.length
   return {
     id: caseDef.id,
     ok,
-    skipped: completed.length === 0,
+    error,
+    skipped: error === undefined && completed.length === 0,
     flaky: passed > 0 && passed < completed.length,
     tags: caseDef.tags,
     passRate,
@@ -202,7 +250,7 @@ async function runCase({ suite, caseDef, index, repeat, outDir, judgeEnabled, si
   }
 }
 
-async function runAttempt({ suite, caseDef, attemptNumber, caseDir, judgeEnabled, signal }) {
+async function runAttempt({ suite, caseDef, attemptNumber, sample, retry, caseDir, judgeEnabled, signal }) {
   const attemptDir = path.join(caseDir, `attempt-${attemptNumber}`)
   const workDir = path.join(attemptDir, 'work')
   await fs.rm(attemptDir, { recursive: true, force: true })
@@ -218,6 +266,7 @@ async function runAttempt({ suite, caseDef, attemptNumber, caseDir, judgeEnabled
     await writeFile(resolveInside(workDir, relative), content)
   }
 
+  const attemptStart = Date.now()
   const setupChecks = []
   for (const command of caseDef.setup) {
     const startedAt = Date.now()
@@ -231,7 +280,9 @@ async function runAttempt({ suite, caseDef, attemptNumber, caseDir, judgeEnabled
       command,
       ok: !result.timedOut && !result.aborted && result.exitCode === 0,
       exitCode: result.exitCode,
+      error: result.error?.message,
       timedOut: result.timedOut,
+      aborted: result.aborted,
       durationMs: Date.now() - startedAt,
       output: truncate([result.stdout, result.stderr].filter(Boolean).join('\n'), 2000),
     })
@@ -241,6 +292,9 @@ async function runAttempt({ suite, caseDef, attemptNumber, caseDir, judgeEnabled
 
   const attempt = {
     attempt: attemptNumber,
+    sample,
+    retry,
+    timeoutStage: null,
     ok: false,
     skipped: false,
     setupOk,
@@ -259,12 +313,21 @@ async function runAttempt({ suite, caseDef, attemptNumber, caseDir, judgeEnabled
   }
 
   if (!setupOk) {
-    attempt.error = 'setup command failed'
+    const last = setupChecks.at(-1)
+    attempt.timedOut = last.timedOut
+    attempt.aborted = last.aborted
+    if (last.timedOut) attempt.timeoutStage = 'setup'
+    attempt.durationMs = Date.now() - attemptStart
+    if (last.error) attempt.error = last.error
+    else if (last.aborted) attempt.error = 'setup aborted'
+    else if (!last.timedOut) attempt.error = `setup exit ${last.exitCode}`
     await persistAttempt(attemptDir, attempt, '', '')
     return attempt
   }
   if (signal?.aborted) {
+    attempt.aborted = true
     attempt.skipped = true
+    attempt.durationMs = Date.now() - attemptStart
     attempt.error = 'run aborted before the agent started'
     await persistAttempt(attemptDir, attempt, '', '')
     return attempt
@@ -281,6 +344,7 @@ async function runAttempt({ suite, caseDef, attemptNumber, caseDir, judgeEnabled
       timeoutMs: caseDef.timeoutMs ?? suite.dsh.timeoutMs,
     })
   } catch (error) {
+    attempt.durationMs = Date.now() - attemptStart
     attempt.error = error instanceof Error ? error.message : String(error)
     await persistAttempt(attemptDir, attempt, '', '')
     return attempt
@@ -290,7 +354,7 @@ async function runAttempt({ suite, caseDef, attemptNumber, caseDir, judgeEnabled
   attempt.exitCode = processResult.exitCode
   attempt.timedOut = processResult.timedOut
   attempt.aborted = processResult.aborted
-  attempt.durationMs = processResult.durationMs
+  if (attempt.timedOut) attempt.timeoutStage = 'agent'
   attempt.usage = summary.usage
   attempt.toolCalls = summary.toolCalls
   attempt.toolErrorCount = summary.toolErrorCount
@@ -319,13 +383,20 @@ async function runAttempt({ suite, caseDef, attemptNumber, caseDir, judgeEnabled
     }
     attempt.checks = await runChecks(caseDef.checks, context)
     addJudgeUsage(attempt, attempt.checks)
+    if (attempt.checks.some(check => check.type !== 'judge' && check.timedOut)) {
+      attempt.timedOut = true
+      attempt.timeoutStage = 'check'
+    }
+    attempt.aborted = signal?.aborted || attempt.checks.some(check => check.aborted)
   }
 
+  attempt.durationMs = Date.now() - attemptStart
   attempt.ok =
     !attempt.timedOut &&
     !attempt.aborted &&
+    !processResult.error && processResult.exitCode !== null &&
     (!suite.requireExitZero || processResult.exitCode === 0) &&
-    attempt.checks.every(check => check.ok || check.skipped)
+    attempt.checks.every(check => check.type === 'judge' || check.ok || check.skipped)
 
   await persistAttempt(attemptDir, attempt, processResult.stdout, processResult.stderr)
   return attempt
@@ -354,7 +425,7 @@ function summarize(caseResults) {
   const usage = emptyUsage()
   let toolCalls = 0
   let toolErrors = 0
-  let timeouts = 0
+  const timeoutsByStage = { setup: 0, agent: 0, check: 0 }
   let skipped = 0
   let passed = 0
 
@@ -369,11 +440,12 @@ function summarize(caseResults) {
       }
       toolCalls += attempt.toolCalls?.length ?? 0
       toolErrors += attempt.toolErrorCount ?? 0
-      if (attempt.timedOut) timeouts += 1
+      if (attempt.timedOut) timeoutsByStage[attempt.timeoutStage] += 1
     }
   }
 
-  return { passed, skipped, timeouts, usage, toolCalls, toolErrors }
+  const timeouts = timeoutsByStage.setup + timeoutsByStage.agent + timeoutsByStage.check
+  return { passed, skipped, timeouts, timeoutsByStage, usage, toolCalls, toolErrors }
 }
 
 function emptyUsage() {

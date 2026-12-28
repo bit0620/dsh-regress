@@ -10,12 +10,16 @@ import { resolveInside, runShell } from './util.js'
 export async function runChecks(checks, context) {
   const results = []
   for (const check of checks) {
+    if (context.signal?.aborted) break
     const startedAt = Date.now()
     try {
       const outcome = await runCheck(check, context)
       results.push({
         type: check.type,
         ok: outcome.ok,
+        exitCode: outcome.exitCode,
+        timedOut: outcome.timedOut === true,
+        aborted: outcome.aborted === true,
         skipped: outcome.skipped === true,
         detail: outcome.detail ?? '',
         usage: outcome.usage,
@@ -76,14 +80,17 @@ async function checkCommand(check, context) {
     ok = !result.stdout.includes(check.stdoutNotContains)
   }
 
-  const observed = result.timedOut
-    ? `timed out after ${timeoutMs}ms`
-    : result.error
-      ? result.error.message
-      : `exit ${result.exitCode}`
+  let observed = result.error?.message ?? `exit ${result.exitCode}`
+  if (result.timedOut || result.aborted) {
+    observed = result.timedOut ? `timed out after ${timeoutMs}ms` : 'aborted'
+    if (result.error) observed += ` (${result.error.message})`
+  }
   const output = [result.stdout, result.stderr].filter(Boolean).join('\n').trim()
   return {
     ok,
+    exitCode: result.exitCode,
+    timedOut: result.timedOut,
+    aborted: result.aborted,
     detail: `${check.run} -> ${observed}${output ? `\n${preview(output, 1200)}` : ''}`,
   }
 }
@@ -199,6 +206,8 @@ async function checkJudge(check, context) {
   const threshold = check.minScore ?? context.judgeMinScore
   return {
     ok: result.score >= threshold,
+    timedOut: result.timedOut,
+    aborted: result.aborted,
     detail: `score ${result.score}/5 (threshold ${threshold}): ${result.reason}`,
     usage: result.usage,
   }

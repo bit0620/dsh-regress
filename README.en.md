@@ -65,7 +65,9 @@ npx dsh-regress init demo
 npx dsh-regress run demo/eval.yml
 ```
 
-Requirements: Node.js ≥ 20 and a working `dsh` on `PATH` (`DSH_BIN` overrides it). The plugin supports **DSH 0.2.x or 0.3.0-rc.3+ (< 0.4.0)**.
+Requirements: Node.js ≥ 20 and a working `dsh` on `PATH` (`DSH_BIN` overrides it). The plugin supports DSH 0.2.x and the 0.3 line starting at 0.3.0-rc.3. The range `>=0.2.0 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0` excludes 0.4 prereleases.
+
+[Release notes for v0.1.14](docs/release-v0.1.14.md)
 
 ## Agent Skill / SkillHub
 
@@ -154,6 +156,15 @@ Run a subset while debugging:
 ```sh
 dsh-regress run eval.yml --case fix-import,retry-client
 ```
+
+For tasks you know are safe to repeat, `--retry-timeouts 1` adds one diagnostic attempt after an early agent timeout (default 0, maximum 3). Cases with setup, observed tool calls or answers are excluded from automatic retries. A recovered attempt still fails the strict gate.
+
+```sh
+dsh-regress run eval.yml --retry-timeouts 1 --json
+dsh-regress run eval.yml --retry-timeouts 1 --replay .dsh-eval/runs/RUN_ID/results.json
+```
+
+Use the first run's `paths.results` in the second command. Replay runs failed IDs and their setup again in a new directory. Keep the original suite and execution settings. Omit `--case`, `--out` and `--junit` during replay. See the [offline demo and verification notes (Chinese)](docs/timeout-retry-replay.md).
 
 ## Checks
 

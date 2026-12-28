@@ -60,7 +60,9 @@ npx dsh-regress init demo
 npx dsh-regress run demo/eval.yml
 ```
 
-要求 Node.js ≥ 20，以及 `PATH` 上可用的 `dsh`（可用 `DSH_BIN` 覆盖）。插件支持 **DSH 0.2.x 或 0.3.0-rc.3+（< 0.4.0）**。
+要求 Node.js ≥ 20，以及 `PATH` 上可用的 `dsh`（可用 `DSH_BIN` 覆盖）。插件支持 DSH 0.2.x 及自 0.3.0-rc.3 起的 0.3.x，排除所有 0.4 预发布版。声明范围为 `>=0.2.0 <0.3.0-0 || >=0.3.0-rc.3 <0.4.0-0`。
+
+[v0.1.14 更新说明](docs/release-v0.1.14.md)
 
 ## Agent Skill / SkillHub
 
@@ -148,6 +150,15 @@ dsh-regress run eval.yml --junit junit.xml
 ```sh
 dsh-regress run eval.yml --case fix-import,retry-client
 ```
+
+如果确认任务可以重复执行，可用 `--retry-timeouts 1` 为早期 agent 超时追加一次诊断尝试。默认 0，最多 3 次。已有 setup、工具调用或回答的任务不会自动重试。恢复后仍保留首次失败和失败门禁。
+
+```sh
+dsh-regress run eval.yml --retry-timeouts 1 --json
+dsh-regress run eval.yml --retry-timeouts 1 --replay .dsh-eval/runs/RUN_ID/results.json
+```
+
+将第二条命令中的路径换成首次输出的 `paths.results`。回放会在新目录重跑失败 ID，包括其 setup。保持 suite 和运行参数一致，不要同时传 `--case`、`--out` 或 `--junit`。参见[离线演示、门禁规则和验证记录](docs/timeout-retry-replay.md)。
 
 ## 检查类型
 

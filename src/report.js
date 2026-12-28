@@ -7,6 +7,17 @@ export async function writeReports({ results, markdownPath, htmlPath }) {
   await writeFile(htmlPath, renderHtml(results))
 }
 
+function attemptTitle(attempt) {
+  const retry = attempt.retry ? ` (retry ${attempt.retry}, sample ${attempt.sample})` : ''
+  return `Attempt ${attempt.attempt}${retry}`
+}
+
+function timeoutBreakdown(summary) {
+  if (!summary.timeoutsByStage || !summary.timeouts) return ''
+  const { setup, agent, check } = summary.timeoutsByStage
+  return ` (setup ${setup}, agent ${agent}, check ${check})`
+}
+
 export function renderMarkdown(results) {
   const { summary, comparison } = results
   const lines = []
@@ -16,7 +27,7 @@ export function renderMarkdown(results) {
   lines.push(
     `**${summary.passed}/${summary.total} passed (${(summary.passRate * 100).toFixed(1)}%)** · ` +
     `${formatDuration(results.durationMs)} · ${summary.toolCalls} tool calls · ` +
-    `${summary.timeouts} timeout(s) · ${formatNumber(summary.usage.totalTokens)} tokens` +
+    `${summary.timeouts} timeout(s)${timeoutBreakdown(summary)} · ${formatNumber(summary.usage.totalTokens)} tokens` +
     (summary.estimatedCostUsd !== null ? ` · ~$${summary.estimatedCostUsd.toFixed(4)}` : ''),
   )
   lines.push('')
@@ -26,6 +37,7 @@ export function renderMarkdown(results) {
   }
   lines.push('')
   lines.push(`Run: \`${results.runId}\`  `)
+  if (results.replayOf) lines.push(`Replay of: \`${results.replayOf}\`  `)
   lines.push(`Suite: \`${results.suite.file}\`  `)
   lines.push(`Started: ${results.startedAt}`)
   if (comparison) {
@@ -68,7 +80,7 @@ export function renderMarkdown(results) {
     if (caseResult.error) lines.push('', `Error: ${caseResult.error}`)
     lines.push('')
     for (const attempt of caseResult.attempts) {
-      lines.push(`#### Attempt ${attempt.attempt}`)
+      lines.push(`#### ${attemptTitle(attempt)}`)
       lines.push('')
       if (attempt.skipped) {
         lines.push(`Skipped: ${attempt.error ?? 'no reason recorded'}`)
@@ -79,7 +91,7 @@ export function renderMarkdown(results) {
         `${attempt.ok ? 'PASS' : 'FAIL'} · exit ${attempt.exitCode ?? '—'} · ` +
         `${formatDuration(attempt.durationMs)} · ${attempt.toolCalls.length} tool calls · ` +
         `${formatNumber(attempt.usage?.totalTokens ?? 0)} tokens` +
-        (attempt.timedOut ? ' · timed out' : '') +
+        (attempt.timedOut ? ` · ${escapeHtml(attempt.timeoutStage ?? 'agent')} timeout` : '') +
         (attempt.aborted ? ' · aborted' : ''),
       )
       if (attempt.error) lines.push('', `Error: ${attempt.error}`)
@@ -164,6 +176,7 @@ export function renderHtml(results) {
 <main>
   <h1>dsh-regress report: ${escapeHtml(results.suite.name)}</h1>
   <p class="sub">${escapeHtml(results.suite.description || 'Agent regression eval')} · run <code>${escapeHtml(results.runId)}</code></p>
+  ${results.replayOf ? `<p class="sub">Replay of: <code>${escapeHtml(results.replayOf)}</code></p>` : ''}
   <span class="gate ${results.gate.ok ? 'pass' : 'fail'}">${results.gate.ok ? 'GATE PASS' : 'GATE FAIL'}</span>
   ${results.gate.reasons.length > 0 ? `<ul class="reasons">${results.gate.reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>` : ''}
 
@@ -171,7 +184,7 @@ export function renderHtml(results) {
     <div class="stat"><span>${summary.passed}/${summary.total}</span><small>cases passed (${(summary.passRate * 100).toFixed(1)}%)</small></div>
     <div class="stat"><span>${escapeHtml(formatDuration(results.durationMs))}</span><small>wall time</small></div>
     <div class="stat"><span>${summary.toolCalls}</span><small>tool calls (${summary.toolErrors} errors)</small></div>
-    <div class="stat"><span>${summary.timeouts}</span><small>timeouts</small></div>
+    <div class="stat"><span>${summary.timeouts}</span><small>timeouts${escapeHtml(timeoutBreakdown(summary))}</small></div>
     <div class="stat"><span>${escapeHtml(formatNumber(summary.usage.totalTokens))}</span><small>tokens</small></div>
     ${cost}
     <div class="stat"><span>${summary.flakyCases.length}</span><small>flaky cases</small></div>
@@ -243,8 +256,8 @@ function renderCase(caseResult) {
 
     return `<div class="attempt">
       <span class="pill ${attempt.ok ? 'pass' : 'fail'}">${attempt.ok ? 'PASS' : 'FAIL'}</span>
-      <strong>Attempt ${attempt.attempt}</strong>
-      <span class="muted">exit ${attempt.exitCode ?? '—'} · ${escapeHtml(formatDuration(attempt.durationMs))} · ${attempt.toolCalls.length} tools · ${escapeHtml(formatNumber(attempt.usage?.totalTokens ?? 0))} tokens${attempt.timedOut ? ' · timed out' : ''}${attempt.aborted ? ' · aborted' : ''}</span>
+      <strong>${escapeHtml(attemptTitle(attempt))}</strong>
+      <span class="muted">exit ${attempt.exitCode ?? '—'} · ${escapeHtml(formatDuration(attempt.durationMs))} · ${attempt.toolCalls.length} tools · ${escapeHtml(formatNumber(attempt.usage?.totalTokens ?? 0))} tokens${attempt.timedOut ? ` · ${escapeHtml(attempt.timeoutStage ?? 'agent')} timeout` : ''}${attempt.aborted ? ' · aborted' : ''}</span>
       ${attempt.error ? `<p class="check-detail">${escapeHtml(attempt.error)}</p>` : ''}
       ${setup}
       ${checks}
