@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs'
+import path from 'node:path'
 
 const args = process.argv.slice(2)
 const separator = args.indexOf('--')
@@ -13,7 +14,15 @@ const task = separator >= 0
   ? args.slice(separator + 1).join(' ')
   : (stdin.trim() || args.at(-1) || '')
 
-if (task.includes('HANG')) setInterval(() => {}, 1000)
+if (task.includes('STALL_ONCE')) {
+  if (fs.existsSync('dirty')) process.exit(8)
+  fs.writeFileSync('dirty', '')
+  if (path.basename(path.dirname(process.cwd())) === 'attempt-1') {
+    await new Promise(resolve => setTimeout(resolve, 10_000))
+  }
+}
+
+if (task.includes('HANG')) await new Promise(resolve => setTimeout(resolve, 10_000))
 
 const emit = event => process.stdout.write(`${JSON.stringify(event)}\n`)
 
@@ -43,3 +52,4 @@ emit({ type: 'final', sessionId: 'fake-session', reason: 'completed', text: 'don
 if (task.includes('FAIL_EXIT')) {
   process.exitCode = 7
 }
+if (task.includes('LATE_STALL')) await new Promise(resolve => setTimeout(resolve, 10_000))

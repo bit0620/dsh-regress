@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { once } from 'node:events'
 import spawn from 'cross-spawn'
 import fs from 'node:fs/promises'
 import os from 'node:os'
@@ -33,6 +34,13 @@ export function runProcess({
   maxBuffer = 16 * 1024 * 1024,
 }) {
   return new Promise(resolve => {
+    if (signal?.aborted) {
+      resolve({
+        command, args, exitCode: null, signal: null, stdout: '', stderr: '',
+        timedOut: false, aborted: true, truncated: false, durationMs: 0,
+      })
+      return
+    }
     let child
     try {
       child = spawn(command, args, {
@@ -90,16 +98,31 @@ export function runProcess({
       stderr = append(stderr, chunk)
     })
 
+    // Bound the wait for inherited pipes if a descendant escaped the process tree.
+    let drainTimer
+    let cleanup
+    const stop = () => {
+      cleanup = killTree(child)
+      drainTimer = setTimeout(() => {
+        child.stdout.destroy()
+        child.stderr.destroy()
+        child.stdin?.destroy()
+        child.unref()
+        finish(null, null, new Error('process cleanup deadline exceeded'))
+      }, 3000)
+    }
     const timer = timeoutMs > 0
       ? setTimeout(() => {
           timedOut = true
-          killTree(child)
+          stop()
         }, timeoutMs)
       : undefined
 
     const onAbort = () => {
+      if (timedOut) return
+      if (timer) clearTimeout(timer)
       aborted = true
-      killTree(child)
+      stop()
     }
     if (signal) {
       if (signal.aborted) onAbort()
@@ -109,6 +132,7 @@ export function runProcess({
     const finish = (exitCode, signalName, error) => {
       if (settled) return
       settled = true
+      clearTimeout(drainTimer)
       if (timer) clearTimeout(timer)
       if (signal) signal.removeEventListener('abort', onAbort)
       resolve({
@@ -127,7 +151,10 @@ export function runProcess({
     }
 
     child.on('error', error => finish(null, null, error))
-    child.on('close', (code, signalName) => finish(code, signalName, undefined))
+    child.once('close', async (code, signalName) => {
+      const incomplete = cleanup && !(await cleanup)
+      finish(code, signalName, incomplete ? new Error('process tree cleanup unconfirmed') : undefined)
+    })
   })
 }
 
@@ -163,23 +190,27 @@ export async function runShell(command, options = {}) {
 }
 
 /** Kill the child and every descendant. Best effort on both platforms. */
-export function killTree(child) {
-  if (!child || child.pid === undefined) return
-  if (process.platform === 'win32') {
-    try {
-      spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
+export async function killTree(child) {
+  if (!child?.pid) return false
+  try {
+    if (process.platform === 'win32') {
+      // Never target a stale PID if the parent exited but a descendant holds a pipe.
+      if (child.exitCode !== null || child.signalCode !== null) return false
+      const executable = path.join(process.env.SystemRoot, 'System32', 'taskkill.exe')
+      const killer = spawn(executable, ['/pid', String(child.pid), '/T', '/F'], {
         stdio: 'ignore',
         windowsHide: true,
+        timeout: 2000,
       })
-    } catch {
-      try { child.kill() } catch { /* already gone */ }
+      const [code] = await once(killer, 'close')
+      if (code !== 0) throw new Error('taskkill failed')
+    } else {
+      process.kill(-child.pid, 'SIGKILL')
     }
-    return
-  }
-  try {
-    process.kill(-child.pid, 'SIGKILL')
+    return true
   } catch {
     try { child.kill('SIGKILL') } catch { /* already gone */ }
+    return false
   }
 }
 

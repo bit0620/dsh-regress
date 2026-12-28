@@ -148,7 +148,7 @@ export function apply(ctx) {
 function renderSummary(value) {
   const lines = [
     `dsh-regress: ${value.suite}`,
-    `${value.failed === 0 ? 'PASS' : 'FAIL'} ${value.passed}/${value.total} passed (${(value.passRate * 100).toFixed(1)}%)`,
+    `${value.passed === value.total ? 'PASS' : 'FAIL'} ${value.passed}/${value.total} passed (${(value.passRate * 100).toFixed(1)}%)`,
   ]
   if (value.failedCases.length > 0) {
     lines.push(`failed: ${value.failedCases.join(', ')}`)

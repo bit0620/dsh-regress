@@ -30,37 +30,75 @@ export async function main(argv) {
 }
 
 async function runCommand(argv) {
+  const controller = new AbortController()
+  const interrupt = () => controller.abort(130)
+  const terminate = () => controller.abort(143)
+  process.once('SIGINT', interrupt)
+  process.once('SIGTERM', terminate)
+  try {
+    await executeRun(argv, controller.signal)
+  } finally {
+    process.off('SIGINT', interrupt)
+    process.off('SIGTERM', terminate)
+    if (controller.signal.aborted) process.exitCode = controller.signal.reason
+  }
+}
+
+async function executeRun(argv, signal) {
   const { flags, positional } = parseFlags(argv)
+  const switches = ['judge', 'quiet', 'json', 'allow-fail']
+  const options = ['cwd', 'case', 'out', 'replay', 'retry-timeouts', 'baseline', 'repeat',
+    'concurrency', 'profile', 'lang', 'junit']
+  for (const [name, value] of Object.entries(flags)) {
+    if (switches.includes(name)) {
+      if (value === 'true' || value === 'false') flags[name] = value === 'true'
+      if (typeof flags[name] !== 'boolean') throw new Error(`--${name} needs a boolean`)
+    } else if (!options.includes(name)) {
+      throw new Error(`unknown run option --${name}`)
+    } else if (typeof value !== 'string' || !value.trim()) {
+      throw new Error(name === 'junit' ? '--junit needs a path' : `--${name} needs a value`)
+    }
+  }
+  if (positional.length > 1) throw new Error('run needs exactly one suite path')
   const suite = positional[0]
   if (!suite) throw new Error('run needs a suite path: dsh-regress run eval.yml')
 
   const cwd = flags.cwd ? path.resolve(flags.cwd) : process.cwd()
   const caseIds = flags.case === undefined ? undefined : parseCaseIds(flags.case)
+  if (flags.replay !== undefined && (caseIds || flags.out !== undefined || flags.junit !== undefined)) {
+    throw new Error('--replay needs results.json and cannot be combined with --case, --out or --junit')
+  }
+  const retries = flags['retry-timeouts']
+  if (retries !== undefined && !/^[0-3]$/.test(retries)) {
+    throw new Error('--retry-timeouts needs an integer from 0 to 3')
+  }
   const results = await runSuite(suite, {
     cwd,
     caseIds,
+    replay: flags.replay,
+    retryTimeouts: Number(retries ?? 0),
     outDir: flags.out,
     baseline: flags.baseline,
     repeat: integerFlag(flags.repeat, '--repeat'),
     concurrency: integerFlag(flags.concurrency, '--concurrency'),
-    judge: flags.judge === undefined ? undefined : Boolean(flags.judge),
+    judge: flags.judge,
     profile: flags.profile,
     lang: flags.lang,
   }, {
+    signal,
     onCaseStart: ({ caseDef, index, total }) => {
       if (flags.quiet) return
       process.stderr.write(`[${index + 1}/${total}] ${caseDef.id} …\n`)
     },
     onCaseDone: ({ caseResult }) => {
       if (flags.quiet) return
-      const verdict = caseResult.ok ? 'PASS' : caseResult.flaky ? 'FLAKY' : 'FAIL'
+      const verdict = caseResult.skipped ? 'SKIP' : caseResult.ok ? 'PASS' : caseResult.flaky ? 'FLAKY' : 'FAIL'
       const attempts = caseResult.attempts.length
       process.stderr.write(`      ${verdict} ${caseResult.id} (${attempts} attempt${attempts === 1 ? '' : 's'})\n`)
     },
   })
 
   if (flags.junit !== undefined) {
-    if (flags.junit === true) throw new Error('--junit needs a path')
     const junitPath = path.resolve(cwd, flags.junit)
     await writeFile(junitPath, renderJUnit(results))
     results.paths.junit = junitPath
@@ -72,7 +110,7 @@ async function runCommand(argv) {
     printSummary(results)
   }
 
-  if (!results.gate.ok && !flags['allow-fail']) {
+  if (!results.gate.ok && flags['allow-fail'] !== true) {
     process.exitCode = 1
   }
 }
@@ -140,6 +178,7 @@ console.log('ok')
 function selectSummary(results) {
   return {
     runId: results.runId,
+    replayOf: results.replayOf,
     suite: results.suite,
     durationMs: results.durationMs,
     summary: results.summary,
@@ -158,6 +197,7 @@ function printSummary(results) {
     (summary.estimatedCostUsd !== null ? ` · ~$${summary.estimatedCostUsd.toFixed(4)}` : '') +
     '\n',
   )
+  if (results.replayOf) process.stdout.write(`replay of: ${results.replayOf}\n`)
   if (summary.failedCases.length > 0) {
     process.stdout.write(`failed: ${summary.failedCases.join(', ')}\n`)
   }
@@ -175,7 +215,7 @@ function printSummary(results) {
 }
 
 function parseFlags(argv) {
-  const flags = {}
+  const flags = Object.create(null)
   const positional = []
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index]
@@ -200,6 +240,7 @@ function parseFlags(argv) {
       value = argv[index + 1]
       index += 1
     }
+    if (Object.hasOwn(flags, name)) throw new Error(`duplicate option --${name}`)
     flags[name] = value
   }
   return { flags, positional }
@@ -215,9 +256,9 @@ function parseCaseIds(value) {
 }
 
 function integerFlag(value, label) {
-  if (value === undefined || value === true) return undefined
+  if (value === undefined) return undefined
   const number = Number(value)
-  if (!Number.isInteger(number) || number < 1) {
+  if (!Number.isSafeInteger(number) || number < 1) {
     throw new Error(`${label} must be a positive integer`)
   }
   return number
@@ -236,6 +277,8 @@ Options for run:
   --out <dir>           Output directory (default: <suite>/.dsh-eval/runs/<runId>)
   --baseline <file>     Previous results.json for regression gating
   --case <ids>          Run only comma-separated case ids
+  --replay <file>       Rerun failed ids from results.json (same suite and options)
+  --retry-timeouts <n>  Extra agent attempts without setup (0-3, default 0; failures still gate)
   --repeat <n>          Run every case n times
   --concurrency <n>     Run up to n cases in parallel
   --no-judge            Skip judge-type checks

@@ -42,25 +42,35 @@ export function renderJUnit(results) {
 }
 
 function failureMessage(caseResult, attempt) {
+  if (!attempt && caseResult.error) return caseResult.error
   if (!attempt) return `case failed (pass rate ${percent(caseResult.passRate)})`
+  if (attempt.timeoutStage) return `${attempt.timeoutStage} timeout (pass rate ${percent(caseResult.passRate)})`
   if (attempt.timedOut) {
     return `timeout after ${attempt.durationMs ?? 0}ms (pass rate ${percent(caseResult.passRate)})`
   }
   if (attempt.aborted) return `aborted (pass rate ${percent(caseResult.passRate)})`
   if (attempt.error) return `${attempt.error} (pass rate ${percent(caseResult.passRate)})`
-  const failedChecks = (attempt.checks ?? []).filter(check => !check.ok && !check.skipped)
+  const failedChecks = (attempt.checks ?? []).filter(check => check.type !== 'judge' && !check.ok && !check.skipped)
   if (failedChecks.length > 0) {
     return `checks failed: ${failedChecks.map(check => check.type).join(', ')} (pass rate ${percent(caseResult.passRate)})`
+  }
+  if (Number.isInteger(attempt.exitCode) && attempt.exitCode !== 0) {
+    return `agent exit ${attempt.exitCode} (pass rate ${percent(caseResult.passRate)})`
   }
   return `case failed (pass rate ${percent(caseResult.passRate)})`
 }
 
 function details(caseResult) {
-  const lines = []
+  const lines = caseResult.error ? [caseResult.error] : []
   for (const attempt of caseResult.attempts) {
-    lines.push(`attempt ${attempt.attempt}: ${attempt.ok ? 'pass' : 'fail'}`)
+    lines.push(`attempt ${attempt.attempt}: ${attempt.skipped ? 'skip' : attempt.ok ? 'pass' : 'fail'}`)
+    if (attempt.retry) lines.push(`  retry ${attempt.retry}, sample ${attempt.sample}`)
+    if (!attempt.timedOut && !attempt.aborted && Number.isInteger(attempt.exitCode) && attempt.exitCode !== 0) {
+      lines.push(`  agent exit ${attempt.exitCode}`)
+    }
     if (attempt.error) lines.push(`  error: ${attempt.error}`)
-    if (attempt.timedOut) lines.push(`  timeout after ${attempt.durationMs ?? 0}ms`)
+    if (attempt.timeoutStage) lines.push(`  ${attempt.timeoutStage} timeout`)
+    else if (attempt.timedOut) lines.push(`  timeout after ${attempt.durationMs ?? 0}ms`)
     for (const check of attempt.checks ?? []) {
       const verdict = check.skipped ? 'skip' : check.ok ? 'pass' : 'fail'
       const detail = check.detail ? `: ${String(check.detail).slice(0, 500)}` : ''

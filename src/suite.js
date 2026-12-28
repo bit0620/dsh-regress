@@ -21,15 +21,20 @@ const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
  * the suite file, never the process cwd.
  */
 export function loadSuite(filePath) {
+  return loadSuiteWithSnapshot(filePath).suite
+}
+
+export function loadSuiteWithSnapshot(filePath) {
   const absolute = path.resolve(filePath)
   const dir = path.dirname(absolute)
   if (!fs.existsSync(absolute)) {
     throw new Error(`suite not found: ${absolute}`)
   }
 
+  const source = fs.readFileSync(absolute, 'utf8')
   let document
   try {
-    document = YAML.parse(fs.readFileSync(absolute, 'utf8'))
+    document = YAML.parse(source)
   } catch (error) {
     throw new Error(`cannot parse suite ${absolute}: ${error instanceof Error ? error.message : String(error)}`)
   }
@@ -98,7 +103,14 @@ export function loadSuite(filePath) {
     }
   })
 
-  return suite
+  // Keep the original text where possible, but do not persist explicit env values.
+  let snapshot = source
+  if (document.dsh?.env || document.cases.some(item => item.env)) {
+    delete document.dsh?.env
+    for (const item of document.cases) delete item.env
+    snapshot = YAML.stringify(document)
+  }
+  return { suite, source, snapshot }
 }
 
 function normalizeDsh(raw) {
@@ -208,6 +220,10 @@ function normalizeChecks(raw, id) {
     if (check.type === 'json' && !('equals' in check)) {
       throw new Error(`case "${id}" checks[${index}] needs equals`)
     }
+    if (check.type === 'command' && check.timeoutMs !== undefined) {
+      const timeoutMs = positiveInteger(check.timeoutMs, undefined, `case ${id} checks[${index}].timeoutMs`)
+      return { ...check, timeoutMs }
+    }
     return { ...check }
   })
 }
@@ -258,7 +274,10 @@ function requireString(value, label) {
 function positiveInteger(value, fallback, label) {
   if (value === undefined) return fallback
   const number = Number(value)
-  if (!Number.isInteger(number) || number < 1) {
+  if (label.endsWith('timeoutMs') && number > 2_147_483_647) {
+    throw new Error(`${label} exceeds the Node timer limit`)
+  }
+  if (!Number.isSafeInteger(number) || number < 1 || !['number', 'string'].includes(typeof value)) {
     throw new Error(`${label} must be a positive integer`)
   }
   return number
