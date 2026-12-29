@@ -11,6 +11,8 @@
 [![node](https://img.shields.io/badge/node-%3E%3D20-339933)](package.json)
 [![dsh](https://img.shields.io/badge/dsh-0.2.x%20%7C%200.3.0--rc.3%2B-1f6feb)](package.json)
 
+**Agent testing and evaluation** · [DSH Benchmark](https://github.com/bit0620/dsh-benchmark) brings together task packs, model comparisons and failure analysis. This repository supplies the engine that isolates each attempt, checks results, compares baselines and writes HTML and JUnit reports. Use `dsh-benchmark regress --help` from the integrated CLI or keep using the standalone commands below.
+
 DeepSeek Harness makes agents easy to build and easy to change. That is the problem: a prompt edit, a model upgrade, a tool rewrite, or a new plugin can silently break a workflow that worked yesterday. `dsh-regress` turns "it seemed fine when I tried it" into a repeatable gate.
 
 <p align="center">
@@ -273,7 +275,7 @@ Issues and PRs are welcome. If `dsh-regress` catches a real regression in your w
 
 ## Related
 
-- [dsh-benchmark](https://github.com/bit0620/dsh-benchmark) — an open, reproducible DSH agent benchmark built on `dsh-regress` (8-task starter suite / 39 checks, plus long and hard packs; 13 tasks / 54 checks in total).
+- [DSH Benchmark packs and offline checks](https://github.com/bit0620/dsh-benchmark/blob/main/docs/benchmark-v0.5.md) lists the available tasks, check counts and verification steps.
 - [dsh-worldquant](https://github.com/bit0620/dsh-worldquant) — a finance plugin that bridges WorldQuant BRAIN MCP into DSH.
 - [dsh-reading-inbox](https://github.com/bit0620/dsh-reading-inbox) — a read-later inbox and web clipper plugin.
 

@@ -10,6 +10,8 @@
 [![dsh-plugin](https://img.shields.io/badge/topic-dsh--plugin-6f42c1)](https://github.com/topics/dsh-plugin)
 [![dsh](https://img.shields.io/badge/dsh-0.2.x%20%7C%200.3.0--rc.3%2B-1f6feb)](package.json)
 
+**大模型 Agent 自动化测试与评测平台** · [统一入口 dsh-benchmark](https://github.com/bit0620/dsh-benchmark) 管理题库、模型对比和失败分析。本仓库提供执行引擎，为每次尝试创建独立工作区，运行检查，比较基线并生成 HTML 和 JUnit 报告。使用统一入口时，运行 `dsh-benchmark regress --help` 即可调用本工具。已有的独立命令继续可用。
+
 DSH 让 Agent 很容易搭，也很容易改坏：一次 prompt 修改、一次模型升级、一次工具重构、装了一个新插件，昨天还稳定的工作流今天就可能悄悄失效。`dsh-regress` 把“我试了一下，感觉还行”变成可重复执行的门禁。
 
 ```
@@ -267,7 +269,7 @@ judge 会把任务、最终回答和截断后的工具摘要发给同一个 DSH 
 
 ## 相关项目 / Related
 
-- [dsh-benchmark](https://github.com/bit0620/dsh-benchmark) — 用 `dsh-regress` 跑公开、可复现的 DSH Agent 基准（starter 8 个任务/39 项检查，另有长任务包和严格契约包；共 13 个任务/54 项检查）。
+- [dsh-benchmark 题库与离线验证](https://github.com/bit0620/dsh-benchmark/blob/main/docs/benchmark-v0.5.md) 介绍题包、检查数量和复核方法。
 - [dsh-worldquant](https://github.com/bit0620/dsh-worldquant) — 把 WorldQuant BRAIN MCP 接进 DSH 的金融插件。
 - [dsh-reading-inbox](https://github.com/bit0620/dsh-reading-inbox) — 网页剪藏与阅读收件箱插件。
 
